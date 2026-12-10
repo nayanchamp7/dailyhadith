@@ -1,0 +1,43 @@
+# DailyHadith
+
+A Mac menu bar app that sends an authentic hadith as a notification at set times each day (default 12:00 PM and 5:00 PM). Each hadith is shown in Arabic with a translation, its reference number, and a link to its page on sunnah.com.
+
+## Pages
+
+- **Hadiths**: every hadith already sent, newest first, with Arabic, translation, reference, source link and a Copy button.
+- **Settings**: times per day (1 to 6, default 2), a time picker per slot, translation language (default: the Mac's language, otherwise English), open at login.
+- **Enable Notifications**: permission status, an Allow button, and steps for turning notifications on in System Settings.
+
+## Hadith data
+
+`Resources/hadiths.json` holds 520 hadiths and is built by `scripts/build_dataset.py` from [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api) (Unlicense).
+
+Selection rules:
+
+- **Sahih al-Bukhari only.** Its numbers match sunnah.com, so the reference and the link always point to the same hadith.
+- **Agreed upon (muttafaqun 'alayh).** Only hadiths whose Bangla text cites Sahih Muslim too: the strongest grade and the most widely quoted hadiths.
+- **Complete and short.** A translation exists in all 8 languages, the Bangla has no chapter headings mixed in, and the text fits a notification.
+
+Translations: Bangla, English, Urdu, Indonesian, Turkish, French, Russian, Tamil.
+
+### Not included yet
+
+- **Sahih Muslim as a separate source.** In this dataset its numbers are sequential, not the standard Fuad Abdul Baqi numbers that sunnah.com uses, so links would point to the wrong hadith. To restore: map the dataset's numbers to the standard numbering, then add `muslim` in `build_dataset.py` and a `sunnah.com/muslim:N` link.
+- **Scholar review.** The texts come from the dataset as they are. Have a qualified person review `hadiths.json` (at least the Arabic and Bangla) before a public release.
+- **Translation rights.** The Bangla translator is not named in the dataset (the texts cite Islamic Foundation and Adhunik Prokashoni numbers). Confirm permission before a public release.
+
+## Build
+
+Needs only the Xcode Command Line Tools (no Xcode).
+
+```bash
+python3 -I scripts/build_dataset.py ~/Downloads/hadith-data Resources/hadiths.json   # only to rebuild the data
+./scripts/build_app.sh                                                               # makes build/DailyHadith.app
+open build/DailyHadith.app
+```
+
+Copy `build/DailyHadith.app` to `/Applications` for normal use. The app is signed ad hoc, so on another Mac the first launch needs right-click › Open.
+
+## How notifications work
+
+macOS cannot pick a random hadith when a repeating notification fires, so the app plans ahead: it schedules the next days (up to 60 notifications, about 29 days at 2 a day) with a different hadith each time, and refreshes this every time it runs, every 15 minutes, on wake and at midnight. A hadith is not repeated until all 520 have been sent. The list and schedule are saved in `~/Library/Application Support/DailyHadith/plan.json`.

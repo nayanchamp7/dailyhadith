@@ -1,0 +1,148 @@
+import AppKit
+import SwiftUI
+import UserNotifications
+
+@main
+struct DailyHadithApp: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) var delegate
+
+    var body: some Scene {
+        // The window and menu bar icon are managed by AppDelegate.
+        Settings { EmptyView() }
+    }
+}
+
+/// Runs as a menu bar app: a book icon in the menu bar, and one window with the three pages.
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+    private var window: NSWindow?
+    private var statusItem: NSStatusItem?
+    private var timer: Timer?
+    private let model = AppModel.shared
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.setActivationPolicy(.accessory)
+        #if DEBUG
+        if Snapshot.runIfRequested() { return }
+        #endif
+        UNUserNotificationCenter.current().delegate = self
+        setUpMenuBar()
+
+        model.applyLaunchAtLogin()
+        model.reschedule()
+        model.refreshAuthorization()
+
+        // Keep the list and the schedule current while the app runs.
+        timer = Timer.scheduledTimer(withTimeInterval: 15 * 60, repeats: true) { _ in
+            Task { @MainActor in AppModel.shared.reschedule() }
+        }
+        let nc = NSWorkspace.shared.notificationCenter
+        nc.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in AppModel.shared.reschedule() }
+        }
+        NotificationCenter.default.addObserver(forName: .NSCalendarDayChanged, object: nil, queue: .main) { _ in
+            Task { @MainActor in AppModel.shared.reschedule() }
+        }
+
+        // First run, or notifications not yet allowed: open the window on the permission page.
+        UNUserNotificationCenter.current().getNotificationSettings { settings in
+            Task { @MainActor in
+                let firstRun = !UserDefaults.standard.bool(forKey: "didFirstRun")
+                UserDefaults.standard.set(true, forKey: "didFirstRun")
+                if settings.authorizationStatus != .authorized && settings.authorizationStatus != .provisional {
+                    self.model.page = .notifications
+                    self.showWindow()
+                    // Never asked yet: show macOS's own Allow prompt straight away.
+                    if settings.authorizationStatus == .notDetermined {
+                        self.model.requestAuthorization()
+                    }
+                } else if firstRun || !Self.launchedAtLogin {
+                    self.showWindow()
+                }
+            }
+        }
+    }
+
+    /// Opening the app again (Finder, Spotlight, Launchpad) shows the window.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        showWindow()
+        return true
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        model.refreshAuthorization()
+    }
+
+    /// When started at login the Mac has only just booted or the user just logged in.
+    private static var launchedAtLogin: Bool {
+        ProcessInfo.processInfo.systemUptime < 180
+    }
+
+    // MARK: Menu bar
+
+    private func setUpMenuBar() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "book.closed.fill", accessibilityDescription: "DailyHadith")
+        let menu = NSMenu()
+        menu.addItem(withTitle: "Hadiths", action: #selector(openHadiths), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "Settings", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "Enable Notifications", action: #selector(openNotifications), keyEquivalent: "").target = self
+        menu.addItem(.separator())
+        menu.addItem(withTitle: "Quit DailyHadith", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        item.menu = menu
+        statusItem = item
+    }
+
+    @objc private func openHadiths() { model.page = .hadiths; showWindow() }
+    @objc private func openSettings() { model.page = .settings; showWindow() }
+    @objc private func openNotifications() { model.page = .notifications; showWindow() }
+
+    func showWindow() {
+        model.reschedule()
+        if window == nil {
+            let w = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+                backing: .buffered, defer: false)
+            w.title = "DailyHadith"
+            w.titlebarAppearsTransparent = true
+            w.titleVisibility = .hidden
+            w.contentView = NSHostingView(rootView: RootView())
+            w.isReleasedWhenClosed = false
+            w.center()
+            w.setFrameAutosaveName("DailyHadithMain")
+            window = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        window?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: Notifications
+
+    /// Show the banner even when the app is in front, and add it to the list.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner, .list, .sound])
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            AppModel.shared.reschedule()
+        }
+    }
+
+    /// Clicking a notification opens the list at that hadith.
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
+                                            didReceive response: UNNotificationResponse,
+                                            withCompletionHandler completionHandler: @escaping () -> Void) {
+        let n = response.notification.request.content.userInfo["n"] as? Int
+        let isTest = response.notification.request.content.userInfo["test"] as? Bool ?? false
+        Task { @MainActor in
+            let model = AppModel.shared
+            model.reschedule()
+            model.page = .hadiths
+            model.focusedHadith = isTest ? nil : n
+            self.showWindow()
+            completionHandler()
+        }
+    }
+}
