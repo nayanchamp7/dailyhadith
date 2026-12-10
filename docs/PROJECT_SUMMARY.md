@@ -1,0 +1,144 @@
+# DailyHadith: project summary
+
+The current state, decisions and plan, so a new session can continue without the earlier conversation. Last updated 2026-12-10.
+
+## 1. What the app is
+
+A macOS menu bar app that sends a random authentic hadith as a notification at set times each day. Every hadith sent is kept in a list inside the app. Each hadith shows the **Arabic original**, a **translation** (Bangla by default for this user), the **reference number** and a **source link**.
+
+- Repo: https://github.com/nayanchamp7/dailyhadith (branch `main`, remote over SSH: `git@github.com:nayanchamp7/dailyhadith.git`)
+- Local folder: `/Users/webappick/Local Sites/dailyhadith`
+- Bundle ID: `com.dailyhadith.app`. Minimum macOS 13.
+
+## 2. Owner's requirements (as asked)
+
+1. Notify a random hadith **2 times a day** by default, at **12:00 PM and 5:00 PM**. The owner first wrote "12am"; we chose 12:00 PM (noon), and it can be changed in Settings.
+2. A list in the app of every hadith already notified, viewable any time.
+3. Hadiths chosen for **popularity, trust, validity and references**: they must be authentic, with Islamic references.
+4. Show the **Arabic** and the user's **native language** (Bangla), with **reference numbers and a source link**.
+5. In Settings: **how many times a day** (default 2), a **time picker for each slot**, and the **translation language** from a dropdown (default: the user's own system language).
+6. Only these pages: **Hadiths** (the list), **Settings**, and **Enable Notifications** (instructions to turn notifications on).
+7. App name **DailyHadith**.
+8. Look: **green and gold**, an Islamic feel; the header styled after the **Kaaba kiswa** (black cloth with gold Arabic calligraphy); the **sidebar in the same theme as the header**, with the star pattern in both; clean, attractive and accessible UI with polished UX.
+
+## 3. Owner's standing rules (apply in every session)
+
+- **Never add Claude as author or co-author.** No `Co-Authored-By: Claude` line in commits, and no "Generated with Claude Code" line in PRs. The owner's git identity is the only author.
+- **Never add a notice without asking first.** Do not add any notice, banner, toast, alert or inline message the owner did not ask for. Show the exact text and where it appears, and wait for a yes.
+- **Never mute silently.** Anything left out, disabled or hidden must be recorded (what, where, why, how to restore) and told to the owner. The "Not included yet" list in the README holds these.
+- Commit and push only when the owner asks.
+
+## 4. Hadith data: how authenticity is ensured
+
+- Source: [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api) (Unlicense), downloaded by `scripts/build_dataset.py` into `Resources/hadiths.json`.
+- hadithbd.com was checked first: it has **no public API or MCP**, and its robots.txt blocks AI crawlers. It is not used.
+- **Collection: Sahih al-Bukhari only.** Every hadith in it is Sahih by scholarly consensus, and its numbers match sunnah.com, so the reference and the link (`https://sunnah.com/bukhari:N`) always point to the same hadith.
+- **Popularity / strength filter:** keep only hadiths whose Bangla text also cites Sahih Muslim, meaning they are agreed upon (*muttafaqun 'alayh*), the highest grade and the most quoted.
+- **Quality filters:** a translation exists in all 8 languages; the Bangla has no chapter headings mixed in (no Arabic script inside it); the English is a narrated saying ("Narrated…", with a quote); and it is short enough for a notification (Bangla ≤ 550 characters, English ≤ 500).
+- Result: **520 hadiths**. Languages: Bangla, English, Urdu, Indonesian, Turkish, French, Russian, Tamil (+ Arabic always).
+- Each record: `n` (Bukhari number), `book`, `bookHadith`, `bookName`, `ara`, `t` {lang: text}.
+
+### Not included yet (recorded on purpose)
+
+- **Sahih Muslim as a separate source.** In this dataset its numbers are sequential, not the standard Fuad Abdul Baqi numbering sunnah.com uses, so links would point to the wrong hadith. To add it back: map to the standard numbering, then add `muslim` in `build_dataset.py` with a `sunnah.com/muslim:N` link.
+- **Scholar review.** The texts are used as the dataset has them. A qualified person should review the Arabic and Bangla in `hadiths.json` before any public release.
+- **Translation rights.** The Bangla translator isn't named in the dataset (the texts cite Islamic Foundation and Adhunik Prokashoni numbers). Confirm permission before a public release.
+- **Translation-review note in the UI:** the owner was offered three options (only offer reviewed languages / show only reviewed hadiths / show a note on unreviewed translations). No answer was given. Currently all 8 languages are offered **with no note**.
+
+## 5. Architecture
+
+Swift + SwiftUI, built with **Swift Package Manager and the Command Line Tools only** (no Xcode on this Mac). An AppKit `AppDelegate` manages the menu bar item and the window.
+
+| File | Role |
+|---|---|
+| `Package.swift` | Executable target `DailyHadith`, macOS 13 |
+| `Sources/DailyHadith/DailyHadithApp.swift` | App entry, `AppDelegate`: menu bar star icon and menu (Hadiths, Settings, Enable Notifications, Quit), window, notification delegate (banner while app is open, click opens the list at that hadith), timers |
+| `AppModel.swift` | Settings (UserDefaults), scheduling, permission, launch at login (`SMAppService`), plan file, diagnostic log |
+| `Hadith.swift` | `Hadith` model, `HadithStore` (loads bundled JSON), `HadithLanguage` (names, fonts, Bangla digits, system default) |
+| `Views.swift` | `RootView`, `Sidebar`, `HadithListView` + `HadithCard`, `SettingsView`, `NotificationsView` |
+| `Theme.swift` | Colours, fonts, `Emblem`, `EightPointStar`, `KiswaPattern`, `HizamBand`, `PageHeader`, `GoldDivider`, `GreenButtonStyle` |
+| `AppIcon.swift` | App icon artwork (rendered to `Resources/AppIcon.icns`) |
+| `Snapshot.swift` | **Debug builds only**: renders each page to PNG for visual checks |
+| `scripts/build_dataset.py` | Builds `Resources/hadiths.json` |
+| `scripts/build_app.sh` | Builds `build/DailyHadith.app` (Info.plist, `LSUIElement`, ad-hoc signing) |
+| `scripts/make_icon.sh` | Renders the icon and builds `AppIcon.icns` |
+
+### Scheduling logic
+
+- macOS cannot pick a random hadith when a repeating notification fires, so the app **plans ahead**: one non-repeating calendar notification per slot, each with its own hadith, up to **60 pending** (macOS allows 64), so about 29 days at 2/day and about 10 days at 6/day.
+- `reschedule()`: entries whose time has passed move to `delivered` (the in-app list) and `used`; all pending requests are removed and the coming days are planned again from hadiths not yet used in this cycle. When all 520 are used, the cycle resets.
+- Runs on: launch, any settings change, window open, every 15 minutes, wake from sleep, day change, and when a notification is shown or clicked.
+- Saved in `~/Library/Application Support/DailyHadith/plan.json` (`delivered`, `upcoming`, `used`).
+- Notification: title "DailyHadith", subtitle = reference in the chosen language, body = translation, `userInfo.n` = hadith number.
+- **Launch at login** is on by default, so the schedule keeps getting topped up.
+- On first launch, if permission is "not asked", the app shows macOS's Allow prompt and opens on the Enable Notifications page.
+
+### Diagnostics
+
+`~/Library/Application Support/DailyHadith/debug.log` (kept under 100 KB): permission status, permission request result, scheduling count and errors, test notification result.
+
+## 6. Design (current)
+
+- **Header (every page):** kiswa black (`#161513` → `#070707`) with a faint gold eight-pointed-star pattern; page title in Cochin bold with a metallic gold gradient; subtitle in light cream. Below it, the **hizam band**: plain black with **one fine gold line at the top and bottom**, the shahada in **Diwan Thuluth** in gold, small gold star medallions, and side lines that fade out.
+- **Sidebar:** the same kiswa black and star pattern as the header. Brand = gold star emblem + "DailyHadith" (Cochin, gold) + "حديث كل يوم" (Farah). Selected item: emerald tint with a gold gradient border; a gold dot on Enable Notifications when permission is off; a "Next hadith" box at the bottom.
+- **Gold:** metallic gradient stops `#A67C1B, #F3D677, #D4AF37, #FBE9A4, #B8902A`. Bright gold only on black or green; on light cards, use deep gold `#7A5A0E` for readability.
+- **Content area:** parchment `#F5EFE0` (dark mode `#0D1210`); cards ivory `#FFFDF6` (dark `#16201B`) with a gold hairline border and a short gold "crown" at the top edge.
+- **Fonts (all ship with macOS):** Cochin for titles, **Damascus** for hadith Arabic (chosen from 12 Arabic fonts for its clean vowel marks), Kohinoor Bangla, Noto Nastaliq Urdu, Hoefler Text for Latin scripts, system font for Russian and Tamil. Diwan Thuluth for the band, Farah for the sidebar subtitle.
+- **Emblem / icons:** an eight-pointed star (Rub el Hizb) in gold with an emerald centre. It's used for the brand, the empty state, the app icon (green rounded square, gold frame) and the menu bar (template star icon). The owner rejected the earlier moon.
+- **Card contents:** reference (in the language's own digits for Bangla) + "Sahih" chip + date ("Today at…", "Tomorrow at…"); Arabic (right-to-left, selectable); gold star divider; translation; book name and in-book number; "sunnah.com/bukhari:N" link; Copy button (copies Arabic + translation + reference + link).
+
+### Accessibility and usability
+
+- **Contrast:** every text colour pair meets WCAG AA (≥ 4.5:1) in light and dark mode; 16 pairs measured.
+- **Settings:** text size (Small 0.9 / Default 1.0 / Large 1.15 / Extra large 1.3) for Arabic and translation.
+- **VoiceOver:** labels for references, grade, date, link and Copy (Copy also announces "Copied"); headers marked; decorative pattern, band and emblem hidden.
+- **Keyboard:** ⌘1 Hadiths, ⌘2 Settings, ⌘3 Enable Notifications; hover tooltips on the Sahih chip, the link, Copy and the test button.
+- **Reduce Motion:** respected when scrolling to a hadith.
+- **Unasked help texts left out on purpose** (owner rule on notices): "Arabic is always shown…", a Login Items tip, a hadith-source line, and two status sentences.
+
+## 7. Build, run and test
+
+```bash
+cd "/Users/webappick/Local Sites/dailyhadith"
+./scripts/build_app.sh            # release build → build/DailyHadith.app (ad-hoc signed)
+open build/DailyHadith.app
+./scripts/make_icon.sh            # only when the icon artwork changes
+python3 -I scripts/build_dataset.py <download-dir> Resources/hadiths.json   # only to rebuild data
+```
+
+Visual check without a screen-control tool (debug build, run from the repo folder):
+
+```bash
+swift build
+BIN="$(swift build --show-bin-path)/DailyHadith"
+DAILYHADITH_SNAPSHOT=/tmp/shots DAILYHADITH_LANG=ben "$BIN"                 # light, allowed
+DAILYHADITH_SNAPSHOT=/tmp/shots DAILYHADITH_DARK=1 DAILYHADITH_SUFFIX=-dark "$BIN"
+DAILYHADITH_SNAPSHOT=/tmp/shots DAILYHADITH_EMPTY=1 DAILYHADITH_AUTH=0 DAILYHADITH_SUFFIX=-off "$BIN"
+```
+
+Writes `hadiths.png`, `settings.png` and `notifications.png` (with suffix). Preview mode makes no calls to the notification system and saves nothing.
+
+### Lessons learned (do not repeat)
+
+- **Never create a second `.app` with the same bundle ID** (e.g. a debug copy in a temp folder). macOS linked notifications to that copy and refused permission without a prompt ("Notifications are not allowed for this application", UNErrorDomain code 1). Fix: delete the copy, `lsregister -u` it, `lsregister -f` the real app, relaunch. Use the unbundled debug binary with `DAILYHADITH_SNAPSHOT` for screenshots instead.
+- The unbundled binary crashes if it touches `UNUserNotificationCenter` (no bundle proxy). That's why preview mode skips those calls.
+- The computer-use tool could not target the self-built app (not in the app index), so visual checks rely on snapshots.
+- In SwiftUI `Text("…\(n)")` formats integers with thousands separators ("6,018"). Use `Text(verbatim:)` for hadith numbers.
+- `NavigationSplitView`'s sidebar didn't render in `cacheDisplay` snapshots; the custom `Sidebar` is used instead.
+- HTTPS push needs credentials that aren't set up; the SSH remote works.
+
+## 8. Status
+
+- Done and confirmed by the owner: notifications arrive (test notification received).
+- Done: all requirements in section 2; two commits pushed (`3ed2b29` first app, `c777f18` redesign), plus this summary.
+- Verified only by snapshots: the final visual design. Not checked live in the window.
+- Not verified: macOS actually accepting the launch-at-login item (check System Settings › General › Login Items).
+
+## 9. Open decisions and next steps
+
+1. **Translation review note**: pick one of the three options in section 4, or keep as is.
+2. **Scholar review** of `hadiths.json` (Arabic + Bangla) and **Bangla translation rights** before any public release.
+3. **Sahih Muslim**: map to standard numbering if more hadiths are wanted.
+4. **Distribution**: sign with an Apple Developer ID and notarize, so other Macs don't need right-click › Open; optionally make a `.dmg`.
+5. **Install**: copy `build/DailyHadith.app` to `/Applications` for daily use.
+6. Optional: consider whether the hover tooltips should stay (the owner hasn't commented).
