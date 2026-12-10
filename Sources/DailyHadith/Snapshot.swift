@@ -2,16 +2,38 @@
 import AppKit
 import SwiftUI
 
-/// Debug builds only: `DAILYHADITH_SNAPSHOT=/dir DailyHadith` writes a PNG of each page and quits.
+/// Debug builds only.
+///   DAILYHADITH_SNAPSHOT=/dir  writes a PNG of each page and quits.
+///     DAILYHADITH_LANG=ben       translation language
+///     DAILYHADITH_DARK=1         dark appearance
+///     DAILYHADITH_AUTH=0|1|2     notification permission to show (default 2, allowed)
+///     DAILYHADITH_EMPTY=1        empty hadith list
+///   DAILYHADITH_ICON=/file.png  renders the 1024 px app icon and quits.
 enum Snapshot {
     @MainActor
     static func runIfRequested() -> Bool {
-        guard let dir = ProcessInfo.processInfo.environment["DAILYHADITH_SNAPSHOT"] else { return false }
+        let env = ProcessInfo.processInfo.environment
+        if let path = env["DAILYHADITH_ICON"] {
+            let renderer = ImageRenderer(content: AppIconView().frame(width: 1024, height: 1024))
+            renderer.scale = 1
+            renderer.isOpaque = false
+            if let cg = renderer.cgImage {
+                let rep = NSBitmapImageRep(cgImage: cg)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))
+            }
+            NSApp.terminate(nil)
+            return true
+        }
+        guard let dir = env["DAILYHADITH_SNAPSHOT"] else { return false }
+        if env["DAILYHADITH_DARK"] == "1" { NSApp.appearance = NSAppearance(named: .darkAqua) }
         let model = AppModel.shared
-        model.loadPreviewData()
-        if let lang = ProcessInfo.processInfo.environment["DAILYHADITH_LANG"] { model.languageChoice = lang }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
-                              styleMask: [.titled], backing: .buffered, defer: false)
+        model.loadPreviewData(empty: env["DAILYHADITH_EMPTY"] == "1")
+        model.authStatus = UNAuthorizationStatusFrom(env["DAILYHADITH_AUTH"])
+        if let lang = env["DAILYHADITH_LANG"] { model.languageChoice = lang }
+        let suffix = env["DAILYHADITH_SUFFIX"] ?? ""
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700),
+                              styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
+        window.titlebarAppearsTransparent = true
         window.contentView = NSHostingView(rootView: RootView())
         window.orderFrontRegardless()
         var pages = Page.allCases
@@ -19,12 +41,12 @@ enum Snapshot {
             guard let page = pages.first else { NSApp.terminate(nil); return }
             pages.removeFirst()
             model.page = page
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
                 let view = window.contentView!
                 if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
                     view.cacheDisplay(in: view.bounds, to: rep)
                     try? rep.representation(using: .png, properties: [:])?
-                        .write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(page.rawValue).png"))
+                        .write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(page.rawValue)\(suffix).png"))
                 }
                 next()
             }
@@ -32,5 +54,10 @@ enum Snapshot {
         next()
         return true
     }
+}
+
+import UserNotifications
+private func UNAuthorizationStatusFrom(_ s: String?) -> UNAuthorizationStatus {
+    UNAuthorizationStatus(rawValue: Int(s ?? "2") ?? 2) ?? .authorized
 }
 #endif

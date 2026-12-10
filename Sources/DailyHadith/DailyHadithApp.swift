@@ -82,7 +82,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     private func setUpMenuBar() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        item.button?.image = NSImage(systemSymbolName: "book.closed.fill", accessibilityDescription: "DailyHadith")
+        item.button?.image = Self.menuBarImage()
+        item.button?.setAccessibilityLabel("DailyHadith")
         let menu = NSMenu()
         menu.addItem(withTitle: "Hadiths", action: #selector(openHadiths), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Settings", action: #selector(openSettings), keyEquivalent: ",").target = self
@@ -91,6 +92,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         menu.addItem(withTitle: "Quit DailyHadith", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
+    }
+
+    /// The eight-pointed star as a template image, so macOS tints it for light and dark menu bars.
+    private static func menuBarImage() -> NSImage {
+        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
+            let star = EightPointStar().path(in: rect.insetBy(dx: 1, dy: 1)).cgPath
+            let inner = EightPointStar().path(in: rect.insetBy(dx: 5, dy: 5)).cgPath
+            guard let ctx = NSGraphicsContext.current?.cgContext else { return false }
+            ctx.setFillColor(NSColor.black.cgColor)
+            ctx.addPath(star)
+            ctx.addPath(inner)
+            ctx.fillPath(using: .evenOdd)
+            ctx.fillEllipse(in: CGRect(x: rect.midX - 1.6, y: rect.midY - 1.6, width: 3.2, height: 3.2))
+            return true
+        }
+        image.isTemplate = true
+        return image
     }
 
     @objc private func openHadiths() { model.page = .hadiths; showWindow() }

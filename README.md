@@ -8,6 +8,14 @@ A Mac menu bar app that sends an authentic hadith as a notification at set times
 - **Settings**: times per day (1 to 6, default 2), a time picker per slot, translation language (default: the Mac's language, otherwise English), open at login.
 - **Enable Notifications**: permission status, an Allow button, and steps for turning notifications on in System Settings.
 
+## Design
+
+- Kiswa header: a gold band with the shahada in Thuluth (the kiswa's script).
+- Header and sidebar share the same kiswa black with a faint gold eight-pointed-star pattern; emerald and metallic gold accents.
+- Emblem and app icon: an eight-pointed star (Rub el Hizb) in gold.
+- Fonts: Cochin for titles, Damascus for hadith Arabic, Kohinoor Bangla for Bangla, Hoefler Text for Latin scripts. All ship with macOS.
+- Light and dark mode. Every text colour meets WCAG AA contrast (4.5:1 or more). Text size setting, VoiceOver labels, ⌘1 / ⌘2 / ⌘3 to switch pages, and Reduce Motion is respected.
+
 ## Hadith data
 
 `Resources/hadiths.json` holds 520 hadiths and is built by `scripts/build_dataset.py` from [fawazahmed0/hadith-api](https://github.com/fawazahmed0/hadith-api) (Unlicense).
@@ -32,6 +40,7 @@ Needs only the Xcode Command Line Tools (no Xcode).
 
 ```bash
 python3 -I scripts/build_dataset.py ~/Downloads/hadith-data Resources/hadiths.json   # only to rebuild the data
+./scripts/make_icon.sh                                                               # only to redraw the app icon
 ./scripts/build_app.sh                                                               # makes build/DailyHadith.app
 open build/DailyHadith.app
 ```

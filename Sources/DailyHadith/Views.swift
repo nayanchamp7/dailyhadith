@@ -1,13 +1,29 @@
 import SwiftUI
 import UserNotifications
 
+private extension AppModel {
+    var notificationsOn: Bool { authStatus == .authorized || authStatus == .provisional }
+}
+
+/// "Today at 12:00 PM", "Tomorrow at 5:00 PM", or "Dec 12, 2026 at 12:00 PM".
+private func shortDate(_ date: Date) -> String {
+    let cal = Calendar.current
+    let time = date.formatted(date: .omitted, time: .shortened)
+    if cal.isDateInToday(date) { return "Today at \(time)" }
+    if cal.isDateInTomorrow(date) { return "Tomorrow at \(time)" }
+    if cal.isDateInYesterday(date) { return "Yesterday at \(time)" }
+    return date.formatted(date: .abbreviated, time: .shortened)
+}
+
+// MARK: - Root
+
 struct RootView: View {
     @ObservedObject var model = AppModel.shared
 
     var body: some View {
         HStack(spacing: 0) {
             Sidebar()
-            Rectangle().fill(Theme.gold).frame(width: 1)
+            Rectangle().fill(Theme.goldGradient).frame(width: 1.5).accessibilityHidden(true)
             Group {
                 switch model.page {
                 case .hadiths: HadithListView()
@@ -16,64 +32,138 @@ struct RootView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color(nsColor: .windowBackgroundColor))
+            .background(Theme.page)
         }
         .ignoresSafeArea()
         .tint(Theme.green)
-        .frame(minWidth: 760, minHeight: 520)
+        .frame(minWidth: 820, minHeight: 560)
     }
 }
 
-/// Dark green sidebar with the three pages.
+// MARK: - Sidebar
+
 struct Sidebar: View {
     @ObservedObject var model = AppModel.shared
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Image(systemName: "moon.stars.fill").foregroundStyle(Theme.gold)
-                Text("DailyHadith")
-                    .font(.system(size: 18, weight: .semibold, design: .serif))
-                    .foregroundStyle(Theme.goldLight)
-            }
-            .padding(.top, 40)
-            .padding(.bottom, 18)
-            .padding(.horizontal, 10)
+            brand
+                .padding(.top, 44)
+                .padding(.bottom, 22)
 
             ForEach(Page.allCases) { page in
-                Button {
+                SidebarItem(page: page,
+                            selected: model.page == page,
+                            needsAttention: page == .notifications && !model.notificationsOn) {
                     model.page = page
-                } label: {
-                    HStack(spacing: 10) {
-                        Image(systemName: page.icon)
-                            .frame(width: 20)
-                            .foregroundStyle(Theme.gold)
-                        Text(page.title)
-                            .foregroundStyle(.white.opacity(model.page == page ? 1 : 0.8))
-                        Spacer()
-                        if page == .notifications && model.authStatus != .authorized && model.authStatus != .provisional {
-                            Circle().fill(Theme.gold).frame(width: 8, height: 8)
-                        }
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 8)
-                    .background(
-                        RoundedRectangle(cornerRadius: 8)
-                            .fill(model.page == page ? Color.white.opacity(0.12) : .clear)
-                    )
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(model.page == page ? Theme.gold.opacity(0.6) : .clear, lineWidth: 1)
-                    )
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
             }
+
             Spacer()
+
+            if model.notificationsOn, let next = model.nextEntry {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Next hadith")
+                        .font(.caption)
+                        .foregroundStyle(Color(hex: 0xCFC7B2))
+                    Text(shortDate(next.date))
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(Theme.goldBright)
+                }
+                .padding(12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 10).fill(Theme.green.opacity(0.35)))
+                .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.gold.opacity(0.35)))
+                .accessibilityElement(children: .combine)
+                .padding(.bottom, 16)
+            }
         }
-        .padding(.horizontal, 12)
-        .frame(width: 240)
-        .background(LinearGradient(colors: [Theme.greenDark, Theme.green], startPoint: .top, endPoint: .bottom))
+        .padding(.horizontal, 14)
+        .frame(width: 256)
+        .background(KiswaPattern())
+    }
+
+    private var brand: some View {
+        HStack(spacing: 10) {
+            Emblem(size: 34)
+            VStack(alignment: .leading, spacing: 0) {
+                Text("DailyHadith")
+                    .font(Fonts.display(23))
+                    .foregroundStyle(Theme.goldGradient)
+                Text("حديث كل يوم")
+                    .font(Fonts.diwani(19))
+                    .foregroundStyle(Color(hex: 0xE9DDB4))
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("DailyHadith")
+    }
+}
+
+private struct SidebarItem: View {
+    let page: Page
+    let selected: Bool
+    let needsAttention: Bool
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 11) {
+                Image(systemName: page.icon)
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(width: 20)
+                    .foregroundStyle(selected ? Theme.goldBright : Theme.gold)
+                Text(page.title)
+                    .font(.system(size: 14, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(.white.opacity(selected ? 1 : 0.88))
+                    .lineLimit(1)
+                Spacer(minLength: 4)
+                if needsAttention {
+                    Circle().fill(Theme.goldBright).frame(width: 8, height: 8)
+                }
+            }
+            .padding(.horizontal, 11)
+            .padding(.vertical, 9)
+            .background(
+                RoundedRectangle(cornerRadius: 9)
+                    .fill(selected ? AnyShapeStyle(Theme.green.opacity(0.55)) : AnyShapeStyle(Color.white.opacity(hovering ? 0.07 : 0)))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 9)
+                    .stroke(selected ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Color.clear), lineWidth: 1)
+            )
+            .contentShape(RoundedRectangle(cornerRadius: 9))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .keyboardShortcut(KeyEquivalent(page.shortcut), modifiers: .command)
+        .help("\(page.title) (⌘\(page.shortcut))")
+        .accessibilityLabel(needsAttention ? "\(page.title), notifications are off" : page.title)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+    }
+}
+
+/// Faint repeating eight-pointed stars, like a girih tile.
+struct StarPattern: View {
+    var body: some View {
+        Canvas { ctx, size in
+            let step: CGFloat = 44
+            var y: CGFloat = 0
+            var row = 0
+            while y < size.height + step {
+                var x: CGFloat = row.isMultiple(of: 2) ? 0 : step / 2
+                while x < size.width + step {
+                    let rect = CGRect(x: x - 9, y: y - 9, width: 18, height: 18)
+                    ctx.stroke(EightPointStar().path(in: rect), with: .color(Theme.goldBright), lineWidth: 1)
+                    x += step
+                }
+                y += step * 0.8
+                row += 1
+            }
+        }
+        .accessibilityHidden(true)
     }
 }
 
@@ -81,6 +171,7 @@ struct Sidebar: View {
 
 struct HadithListView: View {
     @ObservedObject var model = AppModel.shared
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: 0) {
@@ -90,16 +181,20 @@ struct HadithListView: View {
             } else {
                 ScrollViewReader { proxy in
                     ScrollView {
-                        LazyVStack(spacing: 16) {
+                        LazyVStack(spacing: 20) {
                             ForEach(model.delivered.reversed()) { entry in
                                 if let hadith = HadithStore.all[entry.n] {
                                     HadithCard(entry: entry, hadith: hadith, language: model.language,
+                                               scale: model.textScale,
                                                highlighted: model.focusedHadith == entry.n)
                                         .id(entry.n)
                                 }
                             }
                         }
-                        .padding(24)
+                        .frame(maxWidth: 860)
+                        .padding(.horizontal, 28)
+                        .padding(.vertical, 24)
+                        .frame(maxWidth: .infinity)
                     }
                     .onAppear { scroll(proxy) }
                     .onChange(of: model.focusedHadith) { _ in scroll(proxy) }
@@ -109,23 +204,38 @@ struct HadithListView: View {
     }
 
     private var subtitle: String {
-        "\(model.delivered.count) received · Sahih al-Bukhari"
+        let count = model.delivered.count
+        let received = count == 1 ? "1 hadith received" : "\(count) hadiths received"
+        guard model.notificationsOn, let next = model.nextEntry else { return received }
+        return "\(received)  ·  Next: \(shortDate(next.date))"
     }
 
     private func scroll(_ proxy: ScrollViewProxy) {
         guard let n = model.focusedHadith else { return }
-        withAnimation { proxy.scrollTo(n, anchor: .top) }
+        if reduceMotion {
+            proxy.scrollTo(n, anchor: .top)
+        } else {
+            withAnimation(.easeInOut(duration: 0.35)) { proxy.scrollTo(n, anchor: .top) }
+        }
     }
 
     private var emptyState: some View {
-        VStack(spacing: 12) {
-            Image(systemName: "book.closed").font(.system(size: 40)).foregroundStyle(Theme.gold)
-            Text("No hadith yet").font(.title3.weight(.semibold)).foregroundStyle(Theme.green)
-            if let next = model.nextEntry {
-                Text("Your first hadith arrives \(next.date.formatted(date: .abbreviated, time: .shortened)).")
-                    .foregroundStyle(.secondary)
+        VStack(spacing: 14) {
+            Emblem(size: 64)
+            Text("No hadith yet")
+                .font(Fonts.display(24))
+                .foregroundStyle(Theme.accentText)
+            if model.notificationsOn, let next = model.nextEntry {
+                Text("Your first hadith arrives \(shortDate(next.date)).")
+                    .foregroundStyle(Theme.textSecondary)
+            } else {
+                Button("Enable Notifications") { model.page = .notifications }
+                    .buttonStyle(GreenButtonStyle())
+                    .padding(.top, 4)
             }
         }
+        .multilineTextAlignment(.center)
+        .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
@@ -134,79 +244,103 @@ struct HadithCard: View {
     let entry: PlanEntry
     let hadith: Hadith
     let language: HadithLanguage
+    let scale: Double
     let highlighted: Bool
     @State private var copied = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(hadith.reference(language))
-                    .font(.headline)
-                    .foregroundStyle(Theme.green)
-                Text("Sahih")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.greenDark)
-                    .padding(.horizontal, 6).padding(.vertical, 2)
-                    .background(Capsule().fill(Theme.goldLight))
-                Spacer()
-                Text(entry.date.formatted(date: .abbreviated, time: .shortened))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+        VStack(alignment: .leading, spacing: 16) {
+            header
 
             Text(hadith.ara)
-                .font(.system(size: 20))
-                .lineSpacing(8)
+                .font(Fonts.arabic(23 * scale))
+                .foregroundStyle(Theme.text)
+                .lineSpacing(10 * scale)
                 .multilineTextAlignment(.trailing)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .environment(\.layoutDirection, .rightToLeft)
                 .textSelection(.enabled)
+                .accessibilityLabel(Text(hadith.ara))
+                .environment(\.locale, Locale(identifier: "ar"))
 
             GoldDivider()
 
             Text(hadith.translation(language))
-                .font(.system(size: 15))
-                .lineSpacing(5)
+                .font(Fonts.translation(language, 16 * scale))
+                .foregroundStyle(Theme.text)
+                .lineSpacing(6 * scale)
                 .multilineTextAlignment(language.isRightToLeft ? .trailing : .leading)
                 .frame(maxWidth: .infinity, alignment: language.isRightToLeft ? .trailing : .leading)
                 .textSelection(.enabled)
 
-            HStack(spacing: 14) {
-                if !hadith.bookName.isEmpty {
-                    Text(verbatim: "Book \(hadith.book): \(hadith.bookName) · Hadith \(hadith.bookHadith)")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                Spacer()
-                Link(destination: hadith.sourceURL) {
-                    Label { Text(verbatim: "sunnah.com/bukhari:\(hadith.n)") } icon: { Image(systemName: "link") }
-                }
-                .font(.caption)
-                .foregroundStyle(Theme.green)
-                Button {
-                    copy()
-                } label: {
-                    Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
-                }
-                .buttonStyle(.borderless)
-                .font(.caption)
-                .foregroundStyle(Theme.green)
-            }
+            footer
         }
-        .padding(20)
+        .padding(.horizontal, 24)
+        .padding(.vertical, 20)
         .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(Theme.cardFill)
-                .overlay(RoundedRectangle(cornerRadius: 12).fill(Theme.cardTint))
+            RoundedRectangle(cornerRadius: 14)
+                .fill(Theme.card)
+                .shadow(color: .black.opacity(0.08), radius: 8, x: 0, y: 3)
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(highlighted ? Theme.gold : Theme.gold.opacity(0.35), lineWidth: highlighted ? 2 : 1)
+            RoundedRectangle(cornerRadius: 14)
+                .stroke(highlighted ? AnyShapeStyle(Theme.goldGradient) : AnyShapeStyle(Theme.cardBorder),
+                        lineWidth: highlighted ? 2.5 : 1)
         )
-        .overlay(alignment: .leading) {
-            Rectangle().fill(Theme.green).frame(width: 4)
-                .clipShape(RoundedRectangle(cornerRadius: 2))
-                .padding(.vertical, 12)
+        .overlay(alignment: .top) {
+            // Thin gold crown at the top edge of the card.
+            Capsule().fill(Theme.goldGradient).frame(width: 64, height: 3).offset(y: -1.5)
+                .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var header: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Text(hadith.reference(language))
+                .font(Fonts.display(19))
+                .foregroundStyle(Theme.accentText)
+                .accessibilityAddTraits(.isHeader)
+            Text("Sahih")
+                .font(.caption.weight(.bold))
+                .foregroundStyle(Theme.goldBright)
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill(Theme.green))
+                .overlay(Capsule().stroke(Theme.gold.opacity(0.7), lineWidth: 0.75))
+                .help("Agreed upon: recorded by both al-Bukhari and Muslim")
+                .accessibilityLabel("Grade: Sahih, agreed upon by Bukhari and Muslim")
+            Spacer(minLength: 8)
+            Text(shortDate(entry.date))
+                .font(.caption)
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityLabel("Received \(shortDate(entry.date))")
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 16) {
+            if !hadith.bookName.isEmpty {
+                Text(verbatim: "Book \(hadith.book): \(hadith.bookName)  ·  Hadith \(hadith.bookHadith)")
+                    .font(.caption)
+                    .foregroundStyle(Theme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+            }
+            Spacer(minLength: 8)
+            Link(destination: hadith.sourceURL) {
+                Label { Text(verbatim: "sunnah.com/bukhari:\(hadith.n)") } icon: { Image(systemName: "arrow.up.right.square") }
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.goldText)
+            .help("Open this hadith on sunnah.com")
+            .accessibilityLabel("Open Sahih al-Bukhari \(hadith.n) on sunnah.com")
+            Button(action: copy) {
+                Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+            }
+            .buttonStyle(.borderless)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(Theme.goldText)
+            .help("Copy the Arabic, translation and reference")
         }
     }
 
@@ -215,6 +349,8 @@ struct HadithCard: View {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(text, forType: .string)
         copied = true
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: "Copied", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
     }
 }
@@ -224,34 +360,61 @@ struct HadithCard: View {
 struct SettingsView: View {
     @ObservedObject var model = AppModel.shared
 
+    private let sizes: [(String, Double)] = [("Small", 0.9), ("Default", 1.0), ("Large", 1.15), ("Extra large", 1.3)]
+
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Settings", subtitle: "When hadiths arrive and in which language")
+            PageHeader(title: "Settings", subtitle: "When hadiths arrive, and how they are shown")
             Form {
-                Section("Daily hadith times") {
+                Section {
                     Stepper(value: Binding(get: { model.times.count }, set: { model.setTimesPerDay($0) }),
                             in: 1...AppModel.maxTimesPerDay) {
-                        Text("Times per day: \(model.times.count)")
+                        LabeledContent("Times per day") {
+                            Text("\(model.times.count)").monospacedDigit().foregroundStyle(Theme.text)
+                        }
                     }
                     ForEach(model.times.indices, id: \.self) { i in
                         DatePicker("Time \(i + 1)", selection: timeBinding(i), displayedComponents: .hourAndMinute)
                     }
+                } header: {
+                    sectionHeader("Daily hadith times", icon: "clock")
                 }
-                Section("Translation language") {
-                    Picker("Language", selection: $model.languageChoice) {
-                        Text("System default: \(HadithLanguage.system.displayName)").tag("system")
+
+                Section {
+                    Picker("Translation", selection: $model.languageChoice) {
+                        Text("System default (\(HadithLanguage.system.displayName))").tag("system")
                         Divider()
                         ForEach(HadithLanguage.allCases) { lang in
                             Text(lang.displayName).tag(lang.rawValue)
                         }
                     }
+                    Picker("Text size", selection: $model.textScale) {
+                        ForEach(sizes, id: \.1) { name, value in
+                            Text(name).tag(value)
+                        }
+                    }
+                } header: {
+                    sectionHeader("Reading", icon: "textformat.size")
                 }
-                Section("General") {
+
+                Section {
                     Toggle("Open DailyHadith at login", isOn: $model.launchAtLogin)
+                } header: {
+                    sectionHeader("General", icon: "gearshape")
                 }
             }
             .formStyle(.grouped)
+            .scrollContentBackground(.hidden)
         }
+    }
+
+    private func sectionHeader(_ title: String, icon: String) -> some View {
+        Label {
+            Text(title).font(Fonts.display(17)).foregroundStyle(Theme.accentText)
+        } icon: {
+            Image(systemName: icon).foregroundStyle(Theme.goldText)
+        }
+        .accessibilityAddTraits(.isHeader)
     }
 
     private func timeBinding(_ i: Int) -> Binding<Date> {
@@ -273,74 +436,112 @@ struct NotificationsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Enable Notifications", subtitle: "DailyHadith needs permission to show hadiths")
+            PageHeader(title: "Enable Notifications", subtitle: "DailyHadith needs your permission to show hadiths")
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    statusRow
+                VStack(alignment: .leading, spacing: 22) {
+                    statusCard
                     switch model.authStatus {
                     case .notDetermined:
-                        Text("Click the button, then choose **Allow** in the message that appears.")
-                        Button("Allow Notifications") { model.requestAuthorization() }
-                            .buttonStyle(GreenButtonStyle())
+                        steps(title: "Turn on notifications", items: [
+                            "Click **Allow Notifications** above.",
+                            "Choose **Allow** in the message from macOS.",
+                        ])
                     case .authorized, .provisional:
-                        if let next = model.nextEntry {
-                            Text("Next hadith: **\(next.date.formatted(date: .abbreviated, time: .shortened))**")
-                        }
-                        Button("Send a test notification") { model.sendTestNotification() }
-                            .buttonStyle(GreenButtonStyle())
-                        steps(title: "To keep each hadith on screen until you close it:", items: [
-                            "Open **System Settings › Notifications**.",
+                        steps(title: "Keep each hadith on screen until you close it", items: [
+                            "Click **Open Notification Settings** above.",
                             "Click **DailyHadith**.",
-                            "Set the style to **Persistent** (or **Alerts** on older macOS).",
+                            "Set the style to **Persistent** (called **Alerts** on older macOS).",
                         ])
                     default:
                         steps(title: "Notifications are turned off. To turn them on:", items: [
-                            "Click **Open Notification Settings** below.",
+                            "Click **Open Notification Settings** above.",
                             "Find **DailyHadith** in the list and click it.",
                             "Turn on **Allow notifications**.",
                             "Choose **Persistent** or **Temporary** as the style.",
-                            "Come back here; the status above updates.",
+                            "Come back here. This page updates by itself.",
                         ])
                     }
-                    Button("Open Notification Settings") { model.openNotificationSettings() }
-                        .buttonStyle(.link)
-                        .foregroundStyle(Theme.green)
                 }
-                .padding(24)
+                .frame(maxWidth: 760, alignment: .leading)
+                .padding(28)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .onAppear { model.refreshAuthorization() }
     }
 
-    private var statusRow: some View {
-        let on = model.authStatus == .authorized || model.authStatus == .provisional
-        return HStack(spacing: 10) {
-            Image(systemName: on ? "checkmark.seal.fill" : "bell.slash.fill")
-                .font(.title)
-                .foregroundStyle(on ? Theme.green : Theme.gold)
-            Text(on ? "Notifications are on" : "Notifications are off")
-                .font(.title3.weight(.semibold))
+    private var statusCard: some View {
+        let on = model.notificationsOn
+        return HStack(alignment: .center, spacing: 18) {
+            ZStack {
+                Circle().fill(on ? Theme.green : Theme.kiswa)
+                Circle().stroke(Theme.goldGradient, lineWidth: 1.5)
+                Image(systemName: on ? "bell.fill" : "bell.slash.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(Theme.goldBright)
+            }
+            .frame(width: 56, height: 56)
+            .accessibilityHidden(true)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(on ? "Notifications are on" : "Notifications are off")
+                    .font(Fonts.display(21))
+                    .foregroundStyle(Theme.accentText)
+                if on, let next = model.nextEntry {
+                    Text("Next hadith: \(shortDate(next.date))")
+                        .foregroundStyle(Theme.textSecondary)
+                }
+            }
+            .accessibilityElement(children: .combine)
+
+            Spacer(minLength: 12)
+
+            VStack(alignment: .trailing, spacing: 8) {
+                switch model.authStatus {
+                case .notDetermined:
+                    Button("Allow Notifications") { model.requestAuthorization() }
+                        .buttonStyle(GreenButtonStyle())
+                case .authorized, .provisional:
+                    Button("Send a test notification") { model.sendTestNotification() }
+                        .buttonStyle(GreenButtonStyle())
+                        .help("A random hadith arrives in about 3 seconds")
+                default:
+                    EmptyView()
+                }
+                Button("Open Notification Settings") { model.openNotificationSettings() }
+                    .buttonStyle(.link)
+                    .foregroundStyle(Theme.goldText)
+            }
         }
+        .padding(20)
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.cardBorder))
     }
 
     private func steps(title: String, items: [String]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(title).font(.headline)
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title)
+                .font(Fonts.display(17))
+                .foregroundStyle(Theme.accentText)
+                .accessibilityAddTraits(.isHeader)
             ForEach(items.indices, id: \.self) { i in
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
                     Text("\(i + 1)")
                         .font(.caption.weight(.bold))
-                        .foregroundStyle(Theme.goldLight)
-                        .frame(width: 22, height: 22)
+                        .foregroundStyle(Theme.goldBright)
+                        .frame(width: 24, height: 24)
                         .background(Circle().fill(Theme.green))
+                        .overlay(Circle().stroke(Theme.gold.opacity(0.7), lineWidth: 0.75))
+                        .accessibilityHidden(true)
                     Text(.init(items[i]))
+                        .foregroundStyle(Theme.text)
+                        .accessibilityLabel(Text("Step \(i + 1): ") + Text(.init(items[i])))
                 }
             }
         }
-        .padding(16)
+        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 10).fill(Theme.cardTint))
-        .overlay(RoundedRectangle(cornerRadius: 10).stroke(Theme.gold.opacity(0.35)))
+        .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
+        .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.cardBorder))
     }
 }

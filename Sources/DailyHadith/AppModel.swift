@@ -33,6 +33,13 @@ enum Page: String, CaseIterable, Identifiable {
         case .notifications: return "bell.badge"
         }
     }
+    var shortcut: Character {
+        switch self {
+        case .hadiths: return "1"
+        case .settings: return "2"
+        case .notifications: return "3"
+        }
+    }
 }
 
 @MainActor
@@ -56,12 +63,18 @@ final class AppModel: ObservableObject {
     @Published var launchAtLogin: Bool {
         didSet { save(); applyLaunchAtLogin() }
     }
+    /// Reading size for hadith text: 0.9 small, 1 default, 1.15 large, 1.3 extra large.
+    @Published var textScale: Double {
+        didSet { save() }
+    }
 
     // MARK: State
 
     @Published private(set) var delivered: [PlanEntry] = []
     @Published private(set) var nextEntry: PlanEntry?
-    @Published private(set) var authStatus: UNAuthorizationStatus = .notDetermined
+    @Published var authStatus: UNAuthorizationStatus = .notDetermined
+    /// Debug snapshots: no calls to the notification system.
+    var previewMode = false
     @Published private(set) var loginItemNeedsApproval = false
     @Published var page: Page = .hadiths
     @Published var focusedHadith: Int?
@@ -78,6 +91,7 @@ final class AppModel: ObservableObject {
         times = defaults.array(forKey: "times") as? [Int] ?? [12 * 60, 17 * 60]
         languageChoice = defaults.string(forKey: "language") ?? "system"
         launchAtLogin = defaults.object(forKey: "launchAtLogin") as? Bool ?? true
+        textScale = defaults.object(forKey: "textScale") as? Double ?? 1.0
         plan = Self.loadPlan()
         delivered = plan.delivered
         loading = false
@@ -88,6 +102,7 @@ final class AppModel: ObservableObject {
         defaults.set(times, forKey: "times")
         defaults.set(languageChoice, forKey: "language")
         defaults.set(launchAtLogin, forKey: "launchAtLogin")
+        defaults.set(textScale, forKey: "textScale")
     }
 
     func setTimesPerDay(_ count: Int) {
@@ -191,6 +206,7 @@ final class AppModel: ObservableObject {
     // MARK: Permission
 
     func refreshAuthorization() {
+        guard !previewMode else { return }
         UNUserNotificationCenter.current().getNotificationSettings { settings in
             Task { @MainActor in
                 self.authStatus = settings.authorizationStatus
@@ -200,6 +216,7 @@ final class AppModel: ObservableObject {
     }
 
     func requestAuthorization() {
+        guard !previewMode else { return }
         UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, error in
             AppModel.log("requestAuthorization granted=\(granted) error=\(error.map { String(describing: $0) } ?? "none")")
             Task { @MainActor in
@@ -280,12 +297,13 @@ final class AppModel: ObservableObject {
 #if DEBUG
 extension AppModel {
     /// Debug builds only: fills the list with sample hadiths in memory (nothing saved, nothing scheduled).
-    func loadPreviewData() {
+    func loadPreviewData(empty: Bool = false) {
         loading = true
+        previewMode = true
         let picks = [13, 6018, 6116].filter { HadithStore.all[$0] != nil }
         let fallback = Array(HadithStore.all.keys.sorted().prefix(3))
         let ns = picks.isEmpty ? fallback : picks
-        delivered = ns.enumerated().map { i, n in
+        delivered = empty ? [] : ns.enumerated().map { i, n in
             PlanEntry(date: Date().addingTimeInterval(Double(-i) * 18000), n: n)
         }
         nextEntry = PlanEntry(date: Date().addingTimeInterval(3600), n: ns[0])
