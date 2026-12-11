@@ -1,6 +1,6 @@
 # DailyHadith
 
-A Mac menu bar app that sends an authentic hadith as a notification at set times each day (default 12:00 PM and 5:00 PM). Each hadith is shown in Arabic with a translation, its reference number, and a link to its page on sunnah.com.
+A Mac app (in the Dock, with a star icon in the menu bar) that sends an authentic hadith as a notification at set times each day (default 12:00 PM and 5:00 PM). Each hadith is shown in Arabic with a translation, its reference number, and a link to its page on sunnah.com.
 
 ## Pages
 

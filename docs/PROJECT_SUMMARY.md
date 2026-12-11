@@ -4,7 +4,7 @@ The current state, decisions and plan, so a new session can continue without the
 
 ## 1. What the app is
 
-A macOS menu bar app that sends a random authentic hadith as a notification at set times each day. Every hadith sent is kept in a list inside the app. Each hadith shows the **Arabic original**, a **translation** (Bangla by default for this user), the **reference number** and a **source link**.
+A macOS app that sends a random authentic hadith as a notification at set times each day. Every hadith sent is kept in a list inside the app. Each hadith shows the **Arabic original**, a **translation** (Bangla by default for this user), the **reference number** and a **source link**.
 
 - Repo: https://github.com/nayanchamp7/dailyhadith (branch `main`, remote over SSH: `git@github.com:nayanchamp7/dailyhadith.git`)
 - Local folder: `/Users/webappick/Local Sites/dailyhadith`
@@ -47,7 +47,7 @@ A macOS menu bar app that sends a random authentic hadith as a notification at s
 
 ## 5. Architecture
 
-Swift + SwiftUI, built with **Swift Package Manager and the Command Line Tools only** (no Xcode on this Mac). An AppKit `AppDelegate` manages the menu bar item and the window.
+Swift + SwiftUI, built with **Swift Package Manager and the Command Line Tools only** (no Xcode on this Mac). An AppKit `AppDelegate` manages the menu bar item and the window. It is a normal **Dock app** (activation policy `.regular`, no `LSUIElement`) with the app icon in the Dock, plus a star in the menu bar. Closing the window keeps it running; clicking the Dock icon reopens the window. DailyHadith › Settings… (⌘,) opens the Settings page. The owner asked for the Dock icon on 2026-12-11; before that it was menu-bar only.
 
 | File | Role |
 |---|---|
@@ -60,7 +60,7 @@ Swift + SwiftUI, built with **Swift Package Manager and the Command Line Tools o
 | `AppIcon.swift` | App icon artwork (rendered to `Resources/AppIcon.icns`) |
 | `Snapshot.swift` | **Debug builds only**: renders each page to PNG for visual checks |
 | `scripts/build_dataset.py` | Builds `Resources/hadiths.json` |
-| `scripts/build_app.sh` | Builds `build/DailyHadith.app` (Info.plist, `LSUIElement`, ad-hoc signing) |
+| `scripts/build_app.sh` | Builds `build/DailyHadith.app` (Info.plist, app icon, ad-hoc signing) |
 | `scripts/make_icon.sh` | Renders the icon and builds `AppIcon.icns` |
 
 ### Scheduling logic

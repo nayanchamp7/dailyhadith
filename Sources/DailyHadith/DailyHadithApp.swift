@@ -9,10 +9,22 @@ struct DailyHadithApp: App {
     var body: some Scene {
         // The window and menu bar icon are managed by AppDelegate.
         Settings { EmptyView() }
+            .commands {
+                // DailyHadith › Settings… (⌘,) opens the Settings page in the main window.
+                CommandGroup(replacing: .appSettings) {
+                    Button("Settings…") {
+                        AppModel.shared.page = .settings
+                        (NSApp.delegate as? AppDelegate)?.showWindow()
+                    }
+                    .keyboardShortcut(",", modifiers: .command)
+                }
+                CommandGroup(replacing: .newItem) {}
+            }
     }
 }
 
-/// Runs as a menu bar app: a book icon in the menu bar, and one window with the three pages.
+/// A Dock app with a star icon in the menu bar too, and one window with the three pages.
+/// Closing the window keeps the app running so notifications stay scheduled.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private var window: NSWindow?
@@ -21,10 +33,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     private let model = AppModel.shared
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
         #if DEBUG
-        if Snapshot.runIfRequested() { return }
+        if Snapshot.runIfRequested() { NSApp.setActivationPolicy(.accessory); return }
         #endif
+        NSApp.setActivationPolicy(.regular)
         UNUserNotificationCenter.current().delegate = self
         setUpMenuBar()
 
@@ -63,7 +75,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// Opening the app again (Finder, Spotlight, Launchpad) shows the window.
+    /// Closing the window keeps DailyHadith running in the Dock and menu bar.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    /// Clicking the Dock icon, or opening the app again (Finder, Spotlight, Launchpad), shows the window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         showWindow()
         return true
