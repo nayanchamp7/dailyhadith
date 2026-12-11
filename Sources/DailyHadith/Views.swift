@@ -64,7 +64,7 @@ struct Sidebar: View {
             if model.notificationsOn, let next = model.nextEntry {
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Next hadith")
-                        .font(.caption)
+                        .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Color(hex: 0xCFC7B2))
                     Text(shortDate(next.date))
                         .font(.callout.weight(.semibold))
@@ -298,11 +298,11 @@ struct HadithCard: View {
     private var header: some View {
         HStack(alignment: .center, spacing: 10) {
             Text(hadith.reference(language))
-                .font(Fonts.display(19))
+                .font(Fonts.display(20 * scale))
                 .foregroundStyle(Theme.accentText)
                 .accessibilityAddTraits(.isHeader)
             Text("Sahih")
-                .font(.caption.weight(.bold))
+                .font(.system(size: 12 * scale, weight: .bold))
                 .foregroundStyle(Theme.goldBright)
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Capsule().fill(Theme.green))
@@ -311,7 +311,7 @@ struct HadithCard: View {
                 .accessibilityLabel("Grade: Sahih, agreed upon by Bukhari and Muslim")
             Spacer(minLength: 8)
             Text(shortDate(entry.date))
-                .font(.caption)
+                .font(.system(size: 13 * scale))
                 .foregroundStyle(Theme.textSecondary)
                 .accessibilityLabel("Received \(shortDate(entry.date))")
         }
@@ -321,16 +321,16 @@ struct HadithCard: View {
         HStack(spacing: 16) {
             if !hadith.bookName.isEmpty {
                 Text(verbatim: "Book \(hadith.book): \(hadith.bookName)  ·  Hadith \(hadith.bookHadith)")
-                    .font(.caption)
+                    .font(.system(size: 13 * scale))
                     .foregroundStyle(Theme.textSecondary)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Link(destination: hadith.sourceURL) {
                 Label { Text(verbatim: "sunnah.com/bukhari:\(hadith.n)") } icon: { Image(systemName: "arrow.up.right.square") }
             }
-            .font(.caption.weight(.medium))
+            .font(.system(size: 13 * scale, weight: .medium))
             .foregroundStyle(Theme.goldText)
             .help("Open this hadith on sunnah.com")
             .accessibilityLabel("Open Sahih al-Bukhari \(hadith.n) on sunnah.com")
@@ -338,7 +338,7 @@ struct HadithCard: View {
                 Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
             }
             .buttonStyle(.borderless)
-            .font(.caption.weight(.medium))
+            .font(.system(size: 13 * scale, weight: .medium))
             .foregroundStyle(Theme.goldText)
             .help("Copy the Arabic, translation and reference")
         }
