@@ -139,7 +139,7 @@ private struct SidebarItem: View {
         .buttonStyle(.plain)
         .onHover { hovering = $0 }
         .keyboardShortcut(KeyEquivalent(page.shortcut), modifiers: .command)
-        .help("\(page.title) (⌘\(page.shortcut))")
+        .help("\(page.title) (⌘\(String(page.shortcut)))")
         .accessibilityLabel(needsAttention ? "\(page.title), notifications are off" : page.title)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }

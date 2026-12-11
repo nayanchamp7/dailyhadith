@@ -40,6 +40,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         UNUserNotificationCenter.current().delegate = self
         setUpMenuBar()
 
+        // Diagnostics: `open --env DAILYHADITH_SEND_TEST=1 DailyHadith.app` sends a test notification
+        // a few seconds after launch, while the window is in front.
+        if ProcessInfo.processInfo.environment["DAILYHADITH_SEND_TEST"] == "1" {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { AppModel.shared.sendTestNotification() }
+        }
+
         model.applyLaunchAtLogin()
         model.reschedule()
         model.refreshAuthorization()
@@ -133,8 +139,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     func showWindow() {
         model.reschedule()
         if window == nil {
+            // Opens at the same size as Local (1200 × 780), smaller only if the screen is.
+            let visible = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1200, height: 780)
+            let size = CGSize(width: min(1200, visible.width - 40), height: min(780, visible.height - 40))
             let w = NSWindow(
-                contentRect: NSRect(x: 0, y: 0, width: 900, height: 640),
+                contentRect: NSRect(origin: .zero, size: size),
                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                 backing: .buffered, defer: false)
             w.title = "DailyHadith"
@@ -143,7 +152,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
             w.contentView = NSHostingView(rootView: RootView())
             w.isReleasedWhenClosed = false
             w.center()
-            w.setFrameAutosaveName("DailyHadithMain")
+            w.setFrameAutosaveName("DailyHadithWindow")
+            AppModel.log("window opened at \(Int(w.frame.width)) × \(Int(w.frame.height))")
             window = w
         }
         NSApp.activate(ignoringOtherApps: true)
@@ -156,6 +166,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             willPresent notification: UNNotification,
                                             withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        AppModel.log("willPresent \(notification.request.identifier) while app is active")
         completionHandler([.banner, .list, .sound])
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
@@ -167,6 +178,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
+        AppModel.log("didReceive \(response.notification.request.identifier)")
         let n = response.notification.request.content.userInfo["n"] as? Int
         let isTest = response.notification.request.content.userInfo["test"] as? Bool ?? false
         Task { @MainActor in

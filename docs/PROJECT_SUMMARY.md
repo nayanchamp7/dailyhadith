@@ -16,7 +16,7 @@ A macOS app that sends a random authentic hadith as a notification at set times 
 2. A list in the app of every hadith already notified, viewable any time.
 3. Hadiths chosen for **popularity, trust, validity and references**: they must be authentic, with Islamic references.
 4. Show the **Arabic** and the user's **native language** (Bangla), with **reference numbers and a source link**.
-5. In Settings: **how many times a day** (default 2), a **time picker for each slot**, and the **translation language** from a dropdown (default: the user's own system language).
+5. In Settings: **how many times a day** (default 2), a **time picker for each slot**, and the **translation language** from a dropdown (default: Bangla; "System default" is still an option).
 6. Only these pages: **Hadiths** (the list), **Settings**, and **Enable Notifications** (instructions to turn notifications on).
 7. App name **DailyHadith**.
 8. Look: **green and gold**, an Islamic feel; the header styled after the **Kaaba kiswa** (black cloth with gold Arabic calligraphy); the **sidebar in the same theme as the header**, with the star pattern in both; clean, attractive and accessible UI with polished UX.
@@ -142,3 +142,12 @@ Writes `hadiths.png`, `settings.png` and `notifications.png` (with suffix). Prev
 4. **Distribution**: sign with an Apple Developer ID and notarize, so other Macs don't need right-click › Open; optionally make a `.dmg`.
 5. **Install**: copy `build/DailyHadith.app` to `/Applications` for daily use.
 6. Optional: consider whether the hover tooltips should stay (the owner hasn't commented).
+
+## Notification limit and rebuilds (found 2026-12-11)
+
+- macOS keeps about 64 pending notifications per app. Anything over that is dropped with "Too many requests" (visible in `log show --predicate 'process == "usernoted"'`).
+- An ad-hoc signed build counts as a new sender every time it is rebuilt. Each build's pending requests stay with macOS and still count. A build can only remove its own requests, by any method.
+- Many rebuilds in one day filled the quota, so the 10:15 hadith on 2026-12-11 was dropped. It was not related to the app being open: banners do show while the app is in front (`willPresent` returns banner, list, sound).
+- Scheduler now: one identifier per time slot (`dh-<epoch>`), keeps already-planned slots, changes only what differs, keeps 30 pending (was 60), and checks again after 3/6/9 s to re-add anything macOS dropped (`sync` lines in `debug.log`).
+- Diagnostic: `open --env DAILYHADITH_SEND_TEST=1 build/DailyHadith.app` sends a test notification 2 s after launch.
+- Open: a stable signing identity would keep one sender across rebuilds; the requests left by today's builds still need clearing.

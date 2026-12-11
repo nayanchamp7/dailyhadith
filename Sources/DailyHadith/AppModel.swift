@@ -1,7 +1,7 @@
 import AppKit
 import Foundation
 import ServiceManagement
-import UserNotifications
+@preconcurrency import UserNotifications
 
 /// A hadith planned for (or already delivered at) a given time.
 struct PlanEntry: Codable, Hashable, Identifiable {
@@ -48,7 +48,9 @@ final class AppModel: ObservableObject {
 
     static let maxTimesPerDay = 6
     /// macOS keeps at most 64 pending notifications per app; stay below that.
-    static let maxPending = 60
+    /// Planned notifications kept with macOS. Well below its limit of about 64, so that replacing
+    /// every slot at once (new times or language) still fits while removed ones are being cleared.
+    static let maxPending = 30
 
     // MARK: Settings (saved in UserDefaults)
 
@@ -80,6 +82,8 @@ final class AppModel: ObservableObject {
     @Published var focusedHadith: Int?
 
     private var plan = PlanFile()
+    /// Increases on every reschedule; an older reschedule that is still waiting does not add its requests.
+    private var scheduleGeneration = 0
     private let defaults = UserDefaults.standard
     fileprivate(set) var loading = true
 
@@ -89,7 +93,7 @@ final class AppModel: ObservableObject {
 
     private init() {
         times = defaults.array(forKey: "times") as? [Int] ?? [12 * 60, 17 * 60]
-        languageChoice = defaults.string(forKey: "language") ?? "system"
+        languageChoice = defaults.string(forKey: "language") ?? HadithLanguage.ben.rawValue   // Bangla by default
         launchAtLogin = defaults.object(forKey: "launchAtLogin") as? Bool ?? true
         textScale = defaults.object(forKey: "textScale") as? Double ?? 1.0
         plan = Self.loadPlan()
@@ -122,19 +126,21 @@ final class AppModel: ObservableObject {
     func reschedule() {
         guard !loading else { return }
         let now = Date()
-        let center = UNUserNotificationCenter.current()
 
         // 1. Everything whose time has passed has been delivered.
         let fired = plan.upcoming.filter { $0.date <= now }
         plan.delivered.append(contentsOf: fired)
         plan.used.append(contentsOf: fired.map(\.n))
+        // Slots already planned keep their hadith, so a refresh changes nothing at macOS's end.
+        let planned = Dictionary(plan.upcoming.filter { $0.date > now }.map { ($0.date, $0.n) },
+                                 uniquingKeysWith: { first, _ in first })
         plan.upcoming = []
 
         // 2. Plan the coming days with hadiths not shown yet in this cycle.
-        let slots = times.sorted()
+        let slots = Array(Set(times)).sorted()
         let days = max(1, min(30, Self.maxPending / max(slots.count, 1)))
         let all = Array(HadithStore.all.keys)
-        var used = Set(plan.used)
+        var used = Set(plan.used).union(planned.values)
         var cal = Calendar.current
         cal.timeZone = .current
         let today = cal.startOfDay(for: now)
@@ -145,13 +151,17 @@ final class AppModel: ObservableObject {
             for minutes in slots {
                 guard let date = cal.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: base),
                       date > now.addingTimeInterval(5) else { continue }
-                var pool = all.filter { !used.contains($0) }
-                if pool.isEmpty {           // every hadith shown: start a new cycle
-                    used = []
-                    plan.used = []
-                    pool = all
+                var n = planned[date]
+                if n == nil {
+                    var pool = all.filter { !used.contains($0) }
+                    if pool.isEmpty {           // every hadith shown: start a new cycle
+                        used = Set(planned.values)
+                        plan.used = []
+                        pool = all.filter { !used.contains($0) }
+                    }
+                    n = pool.randomElement()
                 }
-                guard let n = pool.randomElement(), let hadith = HadithStore.all[n] else { continue }
+                guard let n, let hadith = HadithStore.all[n] else { continue }
                 used.insert(n)
                 let entry = PlanEntry(date: date, n: n)
                 plan.upcoming.append(entry)
@@ -159,17 +169,61 @@ final class AppModel: ObservableObject {
             }
         }
 
-        center.removeAllPendingNotificationRequests()
-        for r in requests {
-            center.add(r) { error in
-                if let error { AppModel.log("schedule failed: \(error.localizedDescription)") }
-            }
-        }
-        AppModel.log("scheduled \(requests.count) notifications")
-
         Self.savePlan(plan)
         delivered = plan.delivered
         nextEntry = plan.upcoming.first
+
+        scheduleGeneration += 1
+        sync(requests, generation: scheduleGeneration, attempt: 1)
+    }
+
+    /// Makes macOS's pending notifications match `requests`, changing only what differs.
+    ///
+    /// macOS drops new requests once an app has about 64 ("Too many requests"), and requests
+    /// that were just removed keep counting for a short while. So this never clears everything:
+    /// it removes only stale slots, adds only new or changed ones (same identifier replaces),
+    /// then checks a few seconds later and adds back anything macOS dropped.
+    private func sync(_ requests: [UNNotificationRequest], generation: Int, attempt: Int) {
+        let center = UNUserNotificationCenter.current()
+        let wanted = Dictionary(requests.map { ($0.identifier, $0) }, uniquingKeysWith: { a, _ in a })
+        center.getPendingNotificationRequests { pending in
+            Task { @MainActor in
+                guard generation == self.scheduleGeneration else { return }   // a newer reschedule took over
+                let current = Dictionary(pending.filter { $0.identifier.hasPrefix("dh-") && !$0.identifier.hasPrefix("dh-test") }
+                                            .map { ($0.identifier, $0) }, uniquingKeysWith: { a, _ in a })
+                let stale = current.keys.filter { wanted[$0] == nil }
+                let toAdd = wanted.values.filter { r in
+                    guard let existing = current[r.identifier] else { return true }
+                    return !Self.sameContent(existing, r)
+                }
+                if !stale.isEmpty { center.removePendingNotificationRequests(withIdentifiers: Array(stale)) }
+                for r in toAdd.sorted(by: { $0.identifier < $1.identifier }) {
+                    center.add(r) { error in
+                        if let error { AppModel.log("schedule failed: \(error.localizedDescription)") }
+                    }
+                }
+                if attempt == 1 || !toAdd.isEmpty {
+                    AppModel.log("sync #\(attempt): want \(wanted.count), had \(current.count), removed \(stale.count), added \(toAdd.count)")
+                }
+                guard !toAdd.isEmpty || !stale.isEmpty else {
+                    if attempt > 1 { AppModel.log("sync #\(attempt): all \(wanted.count) scheduled") }
+                    return
+                }
+                // Check again once macOS has caught up; re-add anything it dropped.
+                guard attempt < 4 else {
+                    AppModel.log("sync gave up after \(attempt) attempts")
+                    return
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + Double(attempt) * 3) {
+                    self.sync(requests, generation: generation, attempt: attempt + 1)
+                }
+            }
+        }
+    }
+
+    private static func sameContent(_ a: UNNotificationRequest, _ b: UNNotificationRequest) -> Bool {
+        a.content.userInfo["n"] as? Int == b.content.userInfo["n"] as? Int
+            && a.content.userInfo["lang"] as? String == b.content.userInfo["lang"] as? String
     }
 
     private func makeRequest(_ entry: PlanEntry, _ hadith: Hadith, _ cal: Calendar) -> UNNotificationRequest {
@@ -180,10 +234,12 @@ final class AppModel: ObservableObject {
         content.body = hadith.translation(lang)
         content.sound = .default
         content.threadIdentifier = "dailyhadith"
-        content.userInfo = ["n": hadith.n]
+        content.userInfo = ["n": hadith.n, "lang": lang.rawValue]
         let comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: entry.date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
-        return UNNotificationRequest(identifier: "dh-\(entry.id)", content: content, trigger: trigger)
+        // One identifier per time slot, so re-adding a slot replaces it instead of adding a new one.
+        return UNNotificationRequest(identifier: "dh-\(Int(entry.date.timeIntervalSince1970))",
+                                     content: content, trigger: trigger)
     }
 
     /// Sends one random hadith in a few seconds so the user can check that notifications work.
