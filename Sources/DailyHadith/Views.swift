@@ -179,10 +179,16 @@ struct HadithListView: View {
             if model.delivered.isEmpty {
                 emptyState
             } else {
+                // Stays in place while the list below scrolls.
+                DateFilterBar(day: dayBinding, count: shown.count,
+                              marked: Set(model.delivered.map { Calendar.current.startOfDay(for: $0.date) }))
+                if shown.isEmpty {
+                    emptyDay
+                } else {
                 ScrollViewReader { proxy in
                     ScrollView {
                         LazyVStack(spacing: 20) {
-                            ForEach(model.delivered.reversed()) { entry in
+                            ForEach(shown) { entry in
                                 if let hadith = HadithStore.all[entry.n] {
                                     HadithCard(entry: entry, hadith: hadith, language: model.language,
                                                scale: model.textScale,
@@ -199,8 +205,54 @@ struct HadithListView: View {
                     .onAppear { scroll(proxy) }
                     .onChange(of: model.focusedHadith) { _ in scroll(proxy) }
                 }
+                }
             }
         }
+        .onAppear(perform: showFocusedDay)
+        .onChange(of: model.focusedHadith) { _ in showFocusedDay() }
+    }
+
+    /// The day being shown, at midnight local time.
+    private var selectedDay: Date {
+        Calendar.current.startOfDay(for: model.filterDay ?? Date())
+    }
+
+    private var dayBinding: Binding<Date> {
+        Binding(get: { selectedDay }, set: { newValue in
+            let cal = Calendar.current
+            model.filterDay = cal.isDateInToday(newValue) ? nil : cal.startOfDay(for: newValue)
+        })
+    }
+
+    /// Hadiths received on the selected day, newest first.
+    private var shown: [PlanEntry] {
+        let cal = Calendar.current
+        return model.delivered.reversed().filter { cal.isDate($0.date, inSameDayAs: selectedDay) }
+    }
+
+    /// Clicking a notification opens the day that hadith arrived.
+    private func showFocusedDay() {
+        guard let n = model.focusedHadith,
+              let entry = model.delivered.last(where: { $0.n == n }) else { return }
+        dayBinding.wrappedValue = entry.date
+    }
+
+    /// A day with no hadiths (owner-approved text, 2026-12-14).
+    private var emptyDay: some View {
+        VStack(spacing: 14) {
+            Emblem(size: 56)
+            Text("No hadith on this day")
+                .font(Fonts.display(22))
+                .foregroundStyle(Theme.accentText)
+            if Calendar.current.isDateInToday(selectedDay), model.notificationsOn,
+               let next = model.nextEntry, Calendar.current.isDateInToday(next.date) {
+                Text("Next hadith arrives today at \(next.date.formatted(date: .omitted, time: .shortened)).")
+                    .foregroundStyle(Theme.textSecondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
     private var subtitle: String {
@@ -237,6 +289,205 @@ struct HadithListView: View {
         .multilineTextAlignment(.center)
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+/// Sticky bar under the page header: pick a day with the arrows, the calendar or Today.
+struct DateFilterBar: View {
+    @Binding var day: Date
+    let count: Int
+    /// Days (at midnight) that have hadiths, marked with a dot in the calendar.
+    var marked: Set<Date> = []
+    @State private var showCalendar = false
+    private let cal = Calendar.current
+
+    private var isToday: Bool { cal.isDateInToday(day) }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            arrow("chevron.left", by: -1, label: "Previous day", disabled: false)
+            calendarButton
+            arrow("chevron.right", by: 1, label: "Next day", disabled: isToday)
+            Button { day = Date() } label: {
+                Text("Today").font(.system(size: 14, weight: .semibold)).padding(.horizontal, 6)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.large)
+            .disabled(isToday)
+            .keyboardShortcut("t", modifiers: .command)
+            .help("Show today's hadiths (⌘T)")
+            Spacer(minLength: 12)
+            Text(count == 1 ? "1 hadith" : "\(count) hadiths")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(Theme.textSecondary)
+                .accessibilityLabel(count == 1 ? "1 hadith on this day" : "\(count) hadiths on this day")
+        }
+        .frame(maxWidth: 860)
+        .padding(.horizontal, 28)
+        .padding(.vertical, 12)
+        .frame(maxWidth: .infinity)
+        .background(Theme.card)
+        .overlay(alignment: .bottom) { Rectangle().fill(Theme.cardBorder).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Date filter")
+    }
+
+    /// Shows the selected day in full; clicking opens a large calendar.
+    private var calendarButton: some View {
+        Button { showCalendar.toggle() } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "calendar")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(Theme.goldText)
+                Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(Theme.text)
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .padding(.horizontal, 14)
+            .frame(height: 36)
+            .background(RoundedRectangle(cornerRadius: 9).fill(Theme.page))
+            .overlay(RoundedRectangle(cornerRadius: 9).stroke(Theme.cardBorder, lineWidth: 1))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .help("Choose a date")
+        .accessibilityLabel("Date: \(day.formatted(date: .complete, time: .omitted)). Choose a date")
+        .popover(isPresented: $showCalendar, arrowEdge: .bottom) {
+            CalendarPopover(day: $day, marked: marked) { showCalendar = false }
+        }
+    }
+
+    private func arrow(_ icon: String, by days: Int, label: String, disabled: Bool) -> some View {
+        Button {
+            if let d = cal.date(byAdding: .day, value: days, to: day) { day = min(d, Date()) }
+        } label: {
+            Image(systemName: icon).font(.system(size: 14, weight: .semibold)).frame(width: 18, height: 18)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.large)
+        .disabled(disabled)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+}
+
+/// Month calendar in the app's own style, drawn at full resolution (no scaling).
+/// Today has a gold ring, the selected day is filled green, days with hadiths have a gold dot,
+/// and future days cannot be picked.
+struct CalendarPopover: View {
+    @Binding var day: Date
+    var marked: Set<Date> = []
+    let done: () -> Void
+    @State private var month: Date = Date()
+    private let cal = Calendar.current
+    private let cell: CGFloat = 40
+
+    var body: some View {
+        VStack(spacing: 12) {
+            header
+            HStack(spacing: 4) {
+                ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, sym in
+                    Text(sym)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: cell)
+                }
+            }
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(cell), spacing: 4), count: 7), spacing: 4) {
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, date in
+                    if let date { dayCell(date) } else { Color.clear.frame(width: cell, height: cell) }
+                }
+            }
+        }
+        .padding(18)
+        .background(Theme.card)
+        .onAppear { month = startOfMonth(day) }
+    }
+
+    private var header: some View {
+        HStack {
+            Text(month.formatted(.dateTime.month(.wide).year()))
+                .font(Fonts.display(20))
+                .foregroundStyle(Theme.accentText)
+            Spacer()
+            monthButton("chevron.left", by: -1, label: "Previous month", disabled: false)
+            monthButton("chevron.right", by: 1, label: "Next month",
+                        disabled: cal.isDate(month, equalTo: Date(), toGranularity: .month))
+        }
+    }
+
+    private func monthButton(_ icon: String, by n: Int, label: String, disabled: Bool) -> some View {
+        Button {
+            if let m = cal.date(byAdding: .month, value: n, to: month) { month = m }
+        } label: {
+            Image(systemName: icon)
+                .font(.system(size: 13, weight: .bold))
+                .frame(width: 30, height: 30)
+                .foregroundStyle(disabled ? Theme.textSecondary.opacity(0.4) : Theme.goldText)
+                .background(Circle().fill(Theme.page))
+                .overlay(Circle().stroke(Theme.cardBorder, lineWidth: 1))
+                .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(disabled)
+        .help(label)
+        .accessibilityLabel(label)
+    }
+
+    private func dayCell(_ date: Date) -> some View {
+        let selected = cal.isDate(date, inSameDayAs: day)
+        let today = cal.isDateInToday(date)
+        let future = date > Date()
+        let hasHadith = marked.contains(cal.startOfDay(for: date))
+        return Button {
+            day = date
+            done()
+        } label: {
+            ZStack {
+                Circle()
+                    .fill(selected ? Theme.green : Color.clear)
+                Circle()
+                    .stroke(today && !selected ? Theme.gold : Color.clear, lineWidth: 1.5)
+                Text("\(cal.component(.day, from: date))")
+                    .font(.system(size: 14, weight: selected || today ? .bold : .regular))
+                    .foregroundStyle(selected ? Theme.goldBright
+                                     : future ? Theme.textSecondary.opacity(0.35) : Theme.text)
+                if hasHadith {
+                    Circle()
+                        .fill(selected ? Theme.goldBright : Theme.gold)
+                        .frame(width: 5, height: 5)
+                        .offset(y: 12)
+                }
+            }
+            .frame(width: cell, height: cell)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .disabled(future)
+        .accessibilityLabel(date.formatted(date: .complete, time: .omitted)
+                            + (hasHadith ? ", has hadiths" : "") + (selected ? ", selected" : ""))
+    }
+
+    private func startOfMonth(_ d: Date) -> Date {
+        cal.date(from: cal.dateComponents([.year, .month], from: d)) ?? d
+    }
+
+    /// Short weekday names starting on the user's first weekday.
+    private var weekdaySymbols: [String] {
+        let syms = cal.shortWeekdaySymbols
+        let first = cal.firstWeekday - 1
+        return Array(syms[first...] + syms[..<first])
+    }
+
+    /// Days of the shown month, padded with nils so the 1st sits under its weekday.
+    private var cells: [Date?] {
+        guard let range = cal.range(of: .day, in: .month, for: month) else { return [] }
+        let lead = (cal.component(.weekday, from: month) - cal.firstWeekday + 7) % 7
+        let days = range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: month) }
+        return Array(repeating: nil, count: lead) + days
     }
 }
 

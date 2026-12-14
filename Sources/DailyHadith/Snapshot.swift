@@ -8,6 +8,8 @@ import SwiftUI
 ///     DAILYHADITH_DARK=1         dark appearance
 ///     DAILYHADITH_AUTH=0|1|2     notification permission to show (default 2, allowed)
 ///     DAILYHADITH_EMPTY=1        empty hadith list
+///     DAILYHADITH_CALENDAR=1     render only the date filter's calendar (calendar.png)
+///     DAILYHADITH_DAYS_AGO=N     date filter on the Hadiths page set to N days ago
 ///   DAILYHADITH_ICON=/file.png  renders the 1024 px app icon and quits.
 enum Snapshot {
     @MainActor
@@ -30,7 +32,30 @@ enum Snapshot {
         model.loadPreviewData(empty: env["DAILYHADITH_EMPTY"] == "1")
         model.authStatus = UNAuthorizationStatusFrom(env["DAILYHADITH_AUTH"])
         if let lang = env["DAILYHADITH_LANG"] { model.languageChoice = lang }
+        if let ago = env["DAILYHADITH_DAYS_AGO"].flatMap(Int.init) {   // date filter set to N days ago
+            model.filterDay = Calendar.current.date(byAdding: .day, value: -ago, to: Date())
+        }
         let suffix = env["DAILYHADITH_SUFFIX"] ?? ""
+        if env["DAILYHADITH_CALENDAR"] == "1" {
+            if env["DAILYHADITH_DARK"] == "1" { NSApp.appearance = NSAppearance(named: .darkAqua) }   // only the date filter's calendar popover
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 300, height: 300),
+                             styleMask: [.borderless], backing: .buffered, defer: false)
+            var day = Date()
+            w.contentView = NSHostingView(rootView: CalendarPopover(day: Binding(get: { day }, set: { day = $0 }),
+                                                          marked: Set(model.delivered.map { Calendar.current.startOfDay(for: $0.date) })) {})
+            w.setContentSize(w.contentView!.fittingSize)
+            w.orderFrontRegardless()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) {
+                let view = w.contentView!
+                if let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                    view.cacheDisplay(in: view.bounds, to: rep)
+                    try? rep.representation(using: .png, properties: [:])?
+                        .write(to: URL(fileURLWithPath: dir).appendingPathComponent("calendar\(suffix).png"))
+                }
+                NSApp.terminate(nil)
+            }
+            return true
+        }
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700),
                               styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true

@@ -4,7 +4,7 @@ A Mac app (in the Dock, with a star icon in the menu bar) that sends an authenti
 
 ## Pages
 
-- **Hadiths**: every hadith already sent, newest first, with Arabic, translation, reference, source link and a Copy button.
+- **Hadiths**: the hadiths sent on one day, newest first, with Arabic, translation, reference, source link and a Copy button. A sticky date filter under the header picks the day (arrows, a large date button that opens a calendar, or Today / ⌘T); it opens on today.
 - **Settings**: times per day (1 to 6, default 2), a time picker per slot, translation language (default: the Mac's language, otherwise English), open at login.
 - **Enable Notifications**: permission status, an Allow button, and steps for turning notifications on in System Settings.
 

@@ -80,6 +80,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var loginItemNeedsApproval = false
     @Published var page: Page = .hadiths
     @Published var focusedHadith: Int?
+    /// Day shown on the Hadiths page; nil means today (and keeps meaning today after midnight).
+    /// Not saved: every launch starts on today.
+    @Published var filterDay: Date?
 
     private var plan = PlanFile()
     /// Increases on every reschedule; an older reschedule that is still waiting does not add its requests.
