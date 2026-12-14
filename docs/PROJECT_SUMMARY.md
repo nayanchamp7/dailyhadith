@@ -47,7 +47,7 @@ A macOS app that sends a random authentic hadith as a notification at set times 
 
 ## 5. Architecture
 
-Swift + SwiftUI, built with **Swift Package Manager and the Command Line Tools only** (no Xcode on this Mac). An AppKit `AppDelegate` manages the menu bar item and the window. It is a normal **Dock app** (activation policy `.regular`, no `LSUIElement`) with the app icon in the Dock, plus a star in the menu bar. Closing the window keeps it running; clicking the Dock icon reopens the window. DailyHadith › Settings… (⌘,) opens the Settings page. The owner asked for the Dock icon on 2026-12-11; before that it was menu-bar only.
+Swift + SwiftUI, built with **Swift Package Manager and the Command Line Tools only** (no Xcode on this Mac). An AppKit `AppDelegate` manages the menu bar item and the window. It is a normal **Dock app** (activation policy `.regular`, no `LSUIElement`) with the app icon in the Dock, plus a star in the menu bar. Closing the window quits the app (owner request, 2026-12-14); scheduled notifications are held by macOS and still arrive. Launched at login it starts without a window and stays running until quit. Clicking the Dock icon reopens the window. DailyHadith › Settings… (⌘,) opens the Settings page. The owner asked for the Dock icon on 2026-12-11; before that it was menu-bar only.
 
 | File | Role |
 |---|---|

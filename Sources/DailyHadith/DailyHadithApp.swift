@@ -24,7 +24,7 @@ struct DailyHadithApp: App {
 }
 
 /// A Dock app with a star icon in the menu bar too, and one window with the three pages.
-/// Closing the window keeps the app running so notifications stay scheduled.
+/// Closing the window quits the app. Notifications still arrive: they are handed to macOS in advance.
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private var window: NSWindow?
@@ -81,8 +81,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
     }
 
-    /// Closing the window keeps DailyHadith running in the Dock and menu bar.
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+    /// Clicking the window's close button quits DailyHadith (the owner asked for this on 2026-12-14).
+    /// Scheduled notifications are held by macOS and still arrive while the app is not running.
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     /// Clicking the Dock icon, or opening the app again (Finder, Spotlight, Launchpad), shows the window.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
