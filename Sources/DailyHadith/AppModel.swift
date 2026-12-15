@@ -17,13 +17,14 @@ private struct PlanFile: Codable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case hadiths, settings, notifications
+    case hadiths, settings, notifications, about
     var id: String { rawValue }
     @MainActor var title: String {
         switch self {
         case .hadiths: return tr("হাদিস", "Hadiths")
         case .settings: return tr("সেটিংস", "Settings")
         case .notifications: return tr("নোটিফিকেশন", "Enable Notifications")   // short enough for the sidebar
+        case .about: return tr("পরিচিতি", "About")
         }
     }
     var icon: String {
@@ -31,6 +32,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .hadiths: return "book"
         case .settings: return "gearshape"
         case .notifications: return "bell.badge"
+        case .about: return "info.circle"
         }
     }
     var shortcut: Character {
@@ -38,6 +40,7 @@ enum Page: String, CaseIterable, Identifiable {
         case .hadiths: return "1"
         case .settings: return "2"
         case .notifications: return "3"
+        case .about: return "4"
         }
     }
 }

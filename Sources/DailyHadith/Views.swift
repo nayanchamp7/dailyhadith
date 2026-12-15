@@ -22,6 +22,7 @@ struct RootView: View {
                 case .hadiths: HadithListView()
                 case .settings: SettingsView()
                 case .notifications: NotificationsView()
+                case .about: AboutView()
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)

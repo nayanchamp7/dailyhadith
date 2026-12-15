@@ -5,6 +5,7 @@ A Mac app (in the Dock, with a star icon in the menu bar) that sends an authenti
 ## Pages
 
 - **Hadiths**: the hadiths sent on one day, newest first, with Arabic, translation, reference, source link and a Copy button. A sticky date filter under the header picks the day (arrows, a large date button that opens a calendar, or Today / ⌘T); it opens on today.
+- **About** (পরিচিতি, ⌘4): what the app does, its version and source, and a note from the maker asking for a dua.
 - **Settings**: times per day (1 to 6, default 2), a time picker per slot, **topics** to receive (multi-select, all by default), translation language (default Bangla), text size, **app language** (Bangla by default, or English), open at login.
 
 The app's own words (menus, buttons, labels, dates and numbers) are in **Bangla by default**, since the first users are in Bangladesh. The DailyHadith logo and name stay as they are. Bukhari book names stay in English (the source has no Bangla names), and the time pickers in Settings are drawn by macOS in the Mac's own language.

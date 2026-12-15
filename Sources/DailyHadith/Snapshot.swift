@@ -9,6 +9,7 @@ import SwiftUI
 ///     DAILYHADITH_AUTH=0|1|2     notification permission to show (default 2, allowed)
 ///     DAILYHADITH_EMPTY=1        empty hadith list
 ///     DAILYHADITH_CALENDAR=1     render only the date filter's calendar (calendar.png)
+///     DAILYHADITH_UI=en          app language (bn default)
 ///     DAILYHADITH_TOPICS=a,b     chosen topics (Topic raw values)
 ///     DAILYHADITH_HEIGHT=N       window height (default 700)
 ///     DAILYHADITH_DAYS_AGO=N     date filter on the Hadiths page set to N days ago
@@ -34,6 +35,7 @@ enum Snapshot {
         model.loadPreviewData(empty: env["DAILYHADITH_EMPTY"] == "1")
         model.authStatus = UNAuthorizationStatusFrom(env["DAILYHADITH_AUTH"])
         if let lang = env["DAILYHADITH_LANG"] { model.languageChoice = lang }
+        if let ui = env["DAILYHADITH_UI"].flatMap(UILanguage.init(rawValue:)) { model.uiLanguage = ui }   // bn or en
         if let t = env["DAILYHADITH_TOPICS"] {   // comma-separated Topic raw values; "|" applies steps in turn
             for step in t.split(separator: "|", omittingEmptySubsequences: false) {
                 model.topics = Set(step.split(separator: ",").compactMap { Topic(rawValue: String($0)) })
