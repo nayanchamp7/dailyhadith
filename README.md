@@ -32,7 +32,7 @@ The hadith source has no tags; its only grouping is Imam al-Bukhari's 97 books. 
 | Jihad & Expeditions | 56, 57, 58 | 43 |
 | Law & Judgments | 83, 84, 86–90, 93–95 | 15 |
 
-Only hadiths from the chosen topics are scheduled. Changing topics re-picks all upcoming hadiths. When every hadith in the chosen topics has been sent, a new cycle starts for those topics only.
+Only hadiths from the chosen topics are scheduled. Changing topics re-picks all upcoming hadiths. When every hadith in the chosen topics has been sent, a new cycle starts for those topics only. **Select all** and **Unselect all** sit above the grid; to get one topic only, unselect all and tick it. While no topic is ticked, the schedule keeps the last chosen topics, and the next tick replaces them.
 - **Enable Notifications**: permission status, an Allow button, and steps for turning notifications on in System Settings.
 
 ## Design

@@ -34,8 +34,12 @@ enum Snapshot {
         model.loadPreviewData(empty: env["DAILYHADITH_EMPTY"] == "1")
         model.authStatus = UNAuthorizationStatusFrom(env["DAILYHADITH_AUTH"])
         if let lang = env["DAILYHADITH_LANG"] { model.languageChoice = lang }
-        if let t = env["DAILYHADITH_TOPICS"] {   // comma-separated Topic raw values
-            model.topics = Set(t.split(separator: ",").compactMap { Topic(rawValue: String($0)) })
+        if let t = env["DAILYHADITH_TOPICS"] {   // comma-separated Topic raw values; "|" applies steps in turn
+            for step in t.split(separator: "|", omittingEmptySubsequences: false) {
+                model.topics = Set(step.split(separator: ",").compactMap { Topic(rawValue: String($0)) })
+            }
+            let names = { (t: Set<Topic>) in t.map(\.rawValue).sorted().joined(separator: ",") }
+            FileHandle.standardError.write("topics ticked=[\(names(model.topics))] schedule=[\(names(model.activeTopics))]\n".data(using: .utf8)!)
         }
         if let ago = env["DAILYHADITH_DAYS_AGO"].flatMap(Int.init) {   // date filter set to N days ago
             model.filterDay = Calendar.current.date(byAdding: .day, value: -ago, to: Date())

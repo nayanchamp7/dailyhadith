@@ -637,8 +637,7 @@ struct SettingsView: View {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 255), spacing: 10)], spacing: 10) {
                         ForEach(Topic.allCases) { topic in
                             TopicChip(topic: topic, count: Self.topicCounts[topic, default: 0],
-                                      selected: model.topics.contains(topic),
-                                      locked: model.topics == [topic]) {
+                                      selected: model.topics.contains(topic)) {
                                 if model.topics.contains(topic) { model.topics.remove(topic) }
                                 else { model.topics.insert(topic) }
                             }
@@ -654,6 +653,14 @@ struct SettingsView: View {
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.goldText)
                             .disabled(model.topics.count == Topic.allCases.count)
+                            .opacity(model.topics.count == Topic.allCases.count ? 0.4 : 1)
+                        Text(verbatim: "·").foregroundStyle(Theme.textSecondary)
+                        Button(tr("সব বাতিল করুন", "Unselect all")) { model.topics = [] }
+                            .buttonStyle(.borderless)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.goldText)
+                            .disabled(model.topics.isEmpty)
+                            .opacity(model.topics.isEmpty ? 0.4 : 1)
                     }
                 }
 
@@ -720,7 +727,6 @@ struct TopicChip: View {
     let topic: Topic
     let count: Int
     let selected: Bool
-    let locked: Bool
     let toggle: () -> Void
     @State private var hover = false
 
@@ -755,7 +761,6 @@ struct TopicChip: View {
         }
         .buttonStyle(.plain)
         .onHover { hover = $0 }
-        .disabled(locked)
         .accessibilityLabel("\(topic.title), \(Words.hadiths(count))")
         .accessibilityValue(selected ? tr("নির্বাচিত", "selected") : tr("নির্বাচিত নয়", "not selected"))
         .accessibilityAddTraits(selected ? [.isSelected] : [])

@@ -69,16 +69,19 @@ final class AppModel: ObservableObject {
     @Published var launchAtLogin: Bool {
         didSet { save(); applyLaunchAtLogin() }
     }
-    /// Topics to receive hadiths from. All by default; never empty.
+    /// Topics ticked in Settings. All by default. May be empty for a moment ("unselect all",
+    /// then pick one): while empty, the schedule keeps the last topics (`activeTopics`).
     @Published var topics: Set<Topic> {
         didSet {
-            if topics.isEmpty { topics = oldValue; return }   // keep at least one
-            guard topics != oldValue else { return }
+            guard topics != oldValue, !topics.isEmpty, topics != activeTopics else { return }
+            activeTopics = topics
             // New topics: pick every upcoming hadith again, so added topics show up right away.
             if !loading { plan.upcoming.removeAll { $0.date > Date() } }
             save(); reschedule()
         }
     }
+    /// The topics the schedule uses: the ticked topics, or the last ones while none are ticked.
+    private(set) var activeTopics: Set<Topic> = Set(Topic.allCases)
     /// Reading size for hadith text: 0.9 small, 1 default, 1.15 large, 1.3 extra large.
     @Published var textScale: Double {
         didSet { save() }
@@ -116,6 +119,7 @@ final class AppModel: ObservableObject {
         textScale = defaults.object(forKey: "textScale") as? Double ?? 1.0
         let savedTopics = Set((defaults.stringArray(forKey: "topics") ?? []).compactMap(Topic.init(rawValue:)))
         topics = savedTopics.isEmpty ? Set(Topic.allCases) : savedTopics
+        activeTopics = topics
         plan = Self.loadPlan()
         delivered = plan.delivered
         loading = false
@@ -128,7 +132,7 @@ final class AppModel: ObservableObject {
         defaults.set(uiLanguage.rawValue, forKey: "uiLanguage")
         defaults.set(launchAtLogin, forKey: "launchAtLogin")
         defaults.set(textScale, forKey: "textScale")
-        defaults.set(topics.map(\.rawValue).sorted(), forKey: "topics")
+        defaults.set(activeTopics.map(\.rawValue).sorted(), forKey: "topics")
     }
 
     func setTimesPerDay(_ count: Int) {
@@ -154,7 +158,7 @@ final class AppModel: ObservableObject {
         plan.delivered.append(contentsOf: fired)
         plan.used.append(contentsOf: fired.map(\.n))
         // Only hadiths from the chosen topics.
-        let all = HadithStore.all.values.filter { topics.contains($0.topic) }.map(\.n)
+        let all = HadithStore.all.values.filter { activeTopics.contains($0.topic) }.map(\.n)
         let allowed = Set(all)
         // Slots already planned keep their hadith, so a refresh changes nothing at macOS's end,
         // unless the hadith is no longer in a chosen topic.
