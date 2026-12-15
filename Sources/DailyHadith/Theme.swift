@@ -69,6 +69,11 @@ enum Theme {
 enum Fonts {
     /// Page titles and brand: Cochin, an elegant serif.
     static func display(_ size: CGFloat) -> Font { .custom("Cochin", size: size).weight(.bold) }
+    /// Headings in the app's language: Cochin for English, Kohinoor Bangla for Bangla
+    /// (Cochin has no Bangla letters). The DailyHadith logo always uses `display`.
+    @MainActor static func heading(_ size: CGFloat) -> Font {
+        Words.isBangla ? .custom("Kohinoor Bangla", size: size * 0.92).weight(.bold) : display(size)
+    }
     /// Kiswa band calligraphy: Thuluth, the script used on the kiswa.
     static func thuluth(_ size: CGFloat) -> Font { .custom("Diwan Thuluth", size: size) }
     /// Hadith Arabic: Damascus, a clear Naskh with well-placed vowel marks.
@@ -187,11 +192,11 @@ struct PageHeader: View {
                 KiswaPattern()
                 VStack(alignment: .leading, spacing: 4) {
                     Text(title)
-                        .font(Fonts.display(30))
+                        .font(Fonts.heading(30))
                         .foregroundStyle(Theme.goldGradient)
                         .accessibilityAddTraits(.isHeader)
                     Text(subtitle)
-                        .font(.callout)
+                        .font(.system(size: 14))
                         .foregroundStyle(Color(hex: 0xE9E2CF))
                 }
                 .padding(.horizontal, 28)

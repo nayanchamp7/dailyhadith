@@ -6,14 +6,7 @@ private extension AppModel {
 }
 
 /// "Today at 12:00 PM", "Tomorrow at 5:00 PM", or "Dec 12, 2026 at 12:00 PM".
-private func shortDate(_ date: Date) -> String {
-    let cal = Calendar.current
-    let time = date.formatted(date: .omitted, time: .shortened)
-    if cal.isDateInToday(date) { return "Today at \(time)" }
-    if cal.isDateInTomorrow(date) { return "Tomorrow at \(time)" }
-    if cal.isDateInYesterday(date) { return "Yesterday at \(time)" }
-    return date.formatted(date: .abbreviated, time: .shortened)
-}
+@MainActor private func shortDate(_ date: Date) -> String { Words.shortDate(date) }
 
 // MARK: - Root
 
@@ -63,7 +56,7 @@ struct Sidebar: View {
 
             if model.notificationsOn, let next = model.nextEntry {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Next hadith")
+                    Text(tr("পরবর্তী হাদিস", "Next hadith"))
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(Color(hex: 0xCFC7B2))
                     Text(shortDate(next.date))
@@ -87,7 +80,7 @@ struct Sidebar: View {
         HStack(spacing: 10) {
             Emblem(size: 34)
             VStack(alignment: .leading, spacing: 0) {
-                Text("DailyHadith")
+                Text(verbatim: "DailyHadith")          // logo: never translated
                     .font(Fonts.display(23))
                     .foregroundStyle(Theme.goldGradient)
                 Text("حديث كل يوم")
@@ -175,7 +168,7 @@ struct HadithListView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Hadiths", subtitle: subtitle)
+            PageHeader(title: tr("হাদিস", "Hadiths"), subtitle: subtitle)
             if model.delivered.isEmpty {
                 emptyState
             } else {
@@ -241,12 +234,13 @@ struct HadithListView: View {
     private var emptyDay: some View {
         VStack(spacing: 14) {
             Emblem(size: 56)
-            Text("No hadith on this day")
-                .font(Fonts.display(22))
+            Text(tr("এই দিনে কোনো হাদিস নেই", "No hadith on this day"))
+                .font(Fonts.heading(22))
                 .foregroundStyle(Theme.accentText)
             if Calendar.current.isDateInToday(selectedDay), model.notificationsOn,
                let next = model.nextEntry, Calendar.current.isDateInToday(next.date) {
-                Text("Next hadith arrives today at \(next.date.formatted(date: .omitted, time: .shortened)).")
+                Text(tr("পরবর্তী হাদিস আসবে আজ \(Words.time(next.date))-এ।", "Next hadith arrives today at \(Words.time(next.date))."))
+                    .font(.system(size: 15))
                     .foregroundStyle(Theme.textSecondary)
             }
         }
@@ -257,9 +251,9 @@ struct HadithListView: View {
 
     private var subtitle: String {
         let count = model.delivered.count
-        let received = count == 1 ? "1 hadith received" : "\(count) hadiths received"
+        let received = tr("মোট \(Words.hadiths(count)) এসেছে", "\(Words.hadiths(count)) received")
         guard model.notificationsOn, let next = model.nextEntry else { return received }
-        return "\(received)  ·  Next: \(shortDate(next.date))"
+        return received + "  ·  " + tr("পরবর্তী: ", "Next: ") + shortDate(next.date)
     }
 
     private func scroll(_ proxy: ScrollViewProxy) {
@@ -274,14 +268,15 @@ struct HadithListView: View {
     private var emptyState: some View {
         VStack(spacing: 14) {
             Emblem(size: 64)
-            Text("No hadith yet")
-                .font(Fonts.display(24))
+            Text(tr("এখনো কোনো হাদিস আসেনি", "No hadith yet"))
+                .font(Fonts.heading(24))
                 .foregroundStyle(Theme.accentText)
             if model.notificationsOn, let next = model.nextEntry {
-                Text("Your first hadith arrives \(shortDate(next.date)).")
+                Text(tr("আপনার প্রথম হাদিস আসবে \(shortDate(next.date))।", "Your first hadith arrives \(shortDate(next.date))."))
+                    .font(.system(size: 15))
                     .foregroundStyle(Theme.textSecondary)
             } else {
-                Button("Enable Notifications") { model.page = .notifications }
+                Button(tr("নোটিফিকেশন চালু করুন", "Enable Notifications")) { model.page = .notifications }
                     .buttonStyle(GreenButtonStyle())
                     .padding(.top, 4)
             }
@@ -305,22 +300,22 @@ struct DateFilterBar: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            arrow("chevron.left", by: -1, label: "Previous day", disabled: false)
+            arrow("chevron.left", by: -1, label: tr("আগের দিন", "Previous day"), disabled: false)
             calendarButton
-            arrow("chevron.right", by: 1, label: "Next day", disabled: isToday)
+            arrow("chevron.right", by: 1, label: tr("পরের দিন", "Next day"), disabled: isToday)
             Button { day = Date() } label: {
-                Text("Today").font(.system(size: 14, weight: .semibold)).padding(.horizontal, 6)
+                Text(tr("আজ", "Today")).font(.system(size: 14, weight: .semibold)).padding(.horizontal, 6)
             }
             .buttonStyle(.bordered)
             .controlSize(.large)
             .disabled(isToday)
             .keyboardShortcut("t", modifiers: .command)
-            .help("Show today's hadiths (⌘T)")
+            .help(tr("আজকের হাদিস দেখুন (⌘T)", "Show today's hadiths (⌘T)"))
             Spacer(minLength: 12)
-            Text(count == 1 ? "1 hadith" : "\(count) hadiths")
+            Text(Words.hadiths(count))
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Theme.textSecondary)
-                .accessibilityLabel(count == 1 ? "1 hadith on this day" : "\(count) hadiths on this day")
+                .accessibilityLabel(tr("এই দিনে \(Words.hadiths(count))", "\(Words.hadiths(count)) on this day"))
         }
         .frame(maxWidth: 860)
         .padding(.horizontal, 28)
@@ -329,7 +324,7 @@ struct DateFilterBar: View {
         .background(Theme.card)
         .overlay(alignment: .bottom) { Rectangle().fill(Theme.cardBorder).frame(height: 1) }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Date filter")
+        .accessibilityLabel(tr("তারিখ ফিল্টার", "Date filter"))
     }
 
     /// Shows the selected day in full; clicking opens a large calendar.
@@ -339,7 +334,7 @@ struct DateFilterBar: View {
                 Image(systemName: "calendar")
                     .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(Theme.goldText)
-                Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide).year()))
+                Text(Words.longDate(day))
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Theme.text)
                 Image(systemName: "chevron.down")
@@ -353,8 +348,8 @@ struct DateFilterBar: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .help("Choose a date")
-        .accessibilityLabel("Date: \(day.formatted(date: .complete, time: .omitted)). Choose a date")
+        .help(tr("তারিখ বেছে নিন", "Choose a date"))
+        .accessibilityLabel(tr("তারিখ: \(Words.longDate(day))। তারিখ বেছে নিন", "Date: \(Words.longDate(day)). Choose a date"))
         .popover(isPresented: $showCalendar, arrowEdge: .bottom) {
             CalendarPopover(day: $day, marked: marked) { showCalendar = false }
         }
@@ -392,6 +387,8 @@ struct CalendarPopover: View {
                 ForEach(Array(weekdaySymbols.enumerated()), id: \.offset) { _, sym in
                     Text(sym)
                         .font(.system(size: 12, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
                         .foregroundStyle(Theme.textSecondary)
                         .frame(width: cell)
                 }
@@ -409,12 +406,12 @@ struct CalendarPopover: View {
 
     private var header: some View {
         HStack {
-            Text(month.formatted(.dateTime.month(.wide).year()))
-                .font(Fonts.display(20))
+            Text(Words.monthYear(month))
+                .font(Fonts.heading(20))
                 .foregroundStyle(Theme.accentText)
             Spacer()
-            monthButton("chevron.left", by: -1, label: "Previous month", disabled: false)
-            monthButton("chevron.right", by: 1, label: "Next month",
+            monthButton("chevron.left", by: -1, label: tr("আগের মাস", "Previous month"), disabled: false)
+            monthButton("chevron.right", by: 1, label: tr("পরের মাস", "Next month"),
                         disabled: cal.isDate(month, equalTo: Date(), toGranularity: .month))
         }
     }
@@ -451,7 +448,7 @@ struct CalendarPopover: View {
                     .fill(selected ? Theme.green : Color.clear)
                 Circle()
                     .stroke(today && !selected ? Theme.gold : Color.clear, lineWidth: 1.5)
-                Text("\(cal.component(.day, from: date))")
+                Text(Words.number(cal.component(.day, from: date)))
                     .font(.system(size: 14, weight: selected || today ? .bold : .regular))
                     .foregroundStyle(selected ? Theme.goldBright
                                      : future ? Theme.textSecondary.opacity(0.35) : Theme.text)
@@ -467,8 +464,9 @@ struct CalendarPopover: View {
         }
         .buttonStyle(.plain)
         .disabled(future)
-        .accessibilityLabel(date.formatted(date: .complete, time: .omitted)
-                            + (hasHadith ? ", has hadiths" : "") + (selected ? ", selected" : ""))
+        .accessibilityLabel(Words.longDate(date)
+                            + (hasHadith ? tr(", হাদিস আছে", ", has hadiths") : "")
+                            + (selected ? tr(", নির্বাচিত", ", selected") : ""))
     }
 
     private func startOfMonth(_ d: Date) -> Date {
@@ -477,7 +475,7 @@ struct CalendarPopover: View {
 
     /// Short weekday names starting on the user's first weekday.
     private var weekdaySymbols: [String] {
-        let syms = cal.shortWeekdaySymbols
+        let syms = Words.calendar.shortWeekdaySymbols
         let first = cal.firstWeekday - 1
         return Array(syms[first...] + syms[..<first])
     }
@@ -504,7 +502,7 @@ struct HadithCard: View {
             header
 
             Text(hadith.ara)
-                .font(Fonts.arabic(23 * scale))
+                .font(Fonts.arabic(25 * scale))
                 .foregroundStyle(Theme.text)
                 .lineSpacing(10 * scale)
                 .multilineTextAlignment(.trailing)
@@ -517,9 +515,9 @@ struct HadithCard: View {
             GoldDivider()
 
             Text(hadith.translation(language))
-                .font(Fonts.translation(language, 16 * scale))
+                .font(Fonts.translation(language, 18 * scale))
                 .foregroundStyle(Theme.text)
-                .lineSpacing(6 * scale)
+                .lineSpacing(7 * scale)
                 .multilineTextAlignment(language.isRightToLeft ? .trailing : .leading)
                 .frame(maxWidth: .infinity, alignment: language.isRightToLeft ? .trailing : .leading)
                 .textSelection(.enabled)
@@ -552,26 +550,27 @@ struct HadithCard: View {
                 .font(Fonts.display(20 * scale))
                 .foregroundStyle(Theme.accentText)
                 .accessibilityAddTraits(.isHeader)
-            Text("Sahih")
+            Text(tr("সহীহ", "Sahih"))
                 .font(.system(size: 12 * scale, weight: .bold))
                 .foregroundStyle(Theme.goldBright)
                 .padding(.horizontal, 8).padding(.vertical, 3)
                 .background(Capsule().fill(Theme.green))
                 .overlay(Capsule().stroke(Theme.gold.opacity(0.7), lineWidth: 0.75))
-                .help("Agreed upon: recorded by both al-Bukhari and Muslim")
-                .accessibilityLabel("Grade: Sahih, agreed upon by Bukhari and Muslim")
+                .help(tr("মুত্তাফাকুন আলাইহি: বুখারী ও মুসলিম উভয়েই বর্ণনা করেছেন", "Agreed upon: recorded by both al-Bukhari and Muslim"))
+                .accessibilityLabel(tr("মান: সহীহ, মুত্তাফাকুন আলাইহি", "Grade: Sahih, agreed upon by Bukhari and Muslim"))
             Spacer(minLength: 8)
             Text(shortDate(entry.date))
                 .font(.system(size: 13 * scale))
                 .foregroundStyle(Theme.textSecondary)
-                .accessibilityLabel("Received \(shortDate(entry.date))")
+                .accessibilityLabel(tr("এসেছে \(shortDate(entry.date))", "Received \(shortDate(entry.date))"))
         }
     }
 
     private var footer: some View {
         HStack(spacing: 16) {
             if !hadith.bookName.isEmpty {
-                Text(verbatim: "Book \(hadith.book): \(hadith.bookName)" + (hadith.bookHadith > 0 ? "  ·  Hadith \(hadith.bookHadith)" : ""))
+                Text(verbatim: tr("অধ্যায় ", "Book ") + Words.number(hadith.book) + ": \(hadith.bookName)"
+                     + (hadith.bookHadith > 0 ? "  ·  " + tr("হাদিস ", "Hadith ") + Words.number(hadith.bookHadith) : ""))
                     .font(.system(size: 13 * scale))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(2)
@@ -583,15 +582,15 @@ struct HadithCard: View {
             }
             .font(.system(size: 13 * scale, weight: .medium))
             .foregroundStyle(Theme.goldText)
-            .help("Open this hadith on sunnah.com")
-            .accessibilityLabel("Open Sahih al-Bukhari \(hadith.n) on sunnah.com")
+            .help(tr("sunnah.com-এ এই হাদিসটি খুলুন", "Open this hadith on sunnah.com"))
+            .accessibilityLabel(tr("sunnah.com-এ সহীহ বুখারী \(Words.number(hadith.n)) খুলুন", "Open Sahih al-Bukhari \(hadith.n) on sunnah.com"))
             Button(action: copy) {
-                Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                Label(copied ? tr("কপি হয়েছে", "Copied") : tr("কপি", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
             }
             .buttonStyle(.borderless)
             .font(.system(size: 13 * scale, weight: .medium))
             .foregroundStyle(Theme.goldText)
-            .help("Copy the Arabic, translation and reference")
+            .help(tr("আরবি, অনুবাদ ও সূত্র কপি করুন", "Copy the Arabic, translation and reference"))
         }
     }
 
@@ -611,24 +610,26 @@ struct HadithCard: View {
 struct SettingsView: View {
     @ObservedObject var model = AppModel.shared
 
-    private let sizes: [(String, Double)] = [("Small", 0.9), ("Default", 1.0), ("Large", 1.15), ("Extra large", 1.3)]
+    private var sizes: [(String, Double)] {
+        [(tr("ছোট", "Small"), 0.9), (tr("স্বাভাবিক", "Default"), 1.0), (tr("বড়", "Large"), 1.15), (tr("অনেক বড়", "Extra large"), 1.3)]
+    }
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Settings", subtitle: "When hadiths arrive, and how they are shown")
+            PageHeader(title: tr("সেটিংস", "Settings"), subtitle: tr("কখন হাদিস আসবে এবং কীভাবে দেখাবে", "When hadiths arrive, and how they are shown"))
             Form {
                 Section {
                     Stepper(value: Binding(get: { model.times.count }, set: { model.setTimesPerDay($0) }),
                             in: 1...AppModel.maxTimesPerDay) {
-                        LabeledContent("Times per day") {
-                            Text("\(model.times.count)").monospacedDigit().foregroundStyle(Theme.text)
+                        LabeledContent(tr("দিনে কতবার", "Times per day")) {
+                            Text(Words.number(model.times.count)).monospacedDigit().foregroundStyle(Theme.text)
                         }
                     }
                     ForEach(model.times.indices, id: \.self) { i in
-                        DatePicker("Time \(i + 1)", selection: timeBinding(i), displayedComponents: .hourAndMinute)
+                        DatePicker(tr("সময় ", "Time ") + Words.number(i + 1), selection: timeBinding(i), displayedComponents: .hourAndMinute)
                     }
                 } header: {
-                    sectionHeader("Daily hadith times", icon: "clock")
+                    sectionHeader(tr("দৈনিক হাদিসের সময়", "Daily hadith times"), icon: "clock")
                 }
 
                 Section {
@@ -645,9 +646,9 @@ struct SettingsView: View {
                     .padding(.vertical, 4)
                 } header: {
                     HStack {
-                        sectionHeader("Topics", icon: "square.grid.2x2")
+                        sectionHeader(tr("বিষয়", "Topics"), icon: "square.grid.2x2")
                         Spacer()
-                        Button("Select all") { model.topics = Set(Topic.allCases) }
+                        Button(tr("সব নির্বাচন করুন", "Select all")) { model.topics = Set(Topic.allCases) }
                             .buttonStyle(.borderless)
                             .font(.system(size: 13, weight: .semibold))
                             .foregroundStyle(Theme.goldText)
@@ -656,29 +657,33 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    Picker("Translation", selection: $model.languageChoice) {
-                        Text("System default (\(HadithLanguage.system.displayName))").tag("system")
+                    Picker(tr("হাদিসের অনুবাদ", "Translation"), selection: $model.languageChoice) {
+                        Text(tr("সিস্টেমের ভাষা", "System default") + " (\(HadithLanguage.system.displayName))").tag("system")
                         Divider()
                         ForEach(HadithLanguage.allCases) { lang in
                             Text(lang.displayName).tag(lang.rawValue)
                         }
                     }
-                    Picker("Text size", selection: $model.textScale) {
+                    Picker(tr("লেখার আকার", "Text size"), selection: $model.textScale) {
                         ForEach(sizes, id: \.1) { name, value in
                             Text(name).tag(value)
                         }
                     }
                 } header: {
-                    sectionHeader("Reading", icon: "textformat.size")
+                    sectionHeader(tr("পড়া", "Reading"), icon: "textformat.size")
                 }
 
                 Section {
-                    Toggle("Open DailyHadith at login", isOn: $model.launchAtLogin)
+                    Picker(tr("অ্যাপের ভাষা", "App language"), selection: $model.uiLanguage) {
+                        ForEach(UILanguage.allCases) { Text($0.displayName).tag($0) }
+                    }
+                    Toggle(tr("লগইনের সময় DailyHadith চালু হবে", "Open DailyHadith at login"), isOn: $model.launchAtLogin)
                 } header: {
-                    sectionHeader("General", icon: "gearshape")
+                    sectionHeader(tr("সাধারণ", "General"), icon: "gearshape")
                 }
             }
             .formStyle(.grouped)
+            .font(.system(size: 14))
             .scrollContentBackground(.hidden)
         }
     }
@@ -689,7 +694,7 @@ struct SettingsView: View {
 
     private func sectionHeader(_ title: String, icon: String) -> some View {
         Label {
-            Text(title).font(Fonts.display(17)).foregroundStyle(Theme.accentText)
+            Text(title).font(Fonts.heading(17)).foregroundStyle(Theme.accentText)
         } icon: {
             Image(systemName: icon).foregroundStyle(Theme.goldText)
         }
@@ -734,7 +739,7 @@ struct TopicChip: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
                 Spacer(minLength: 4)
-                Text("\(count)")
+                Text(Words.number(count))
                     .font(.system(size: 12, weight: .semibold))
                     .monospacedDigit()
                     .foregroundStyle(selected ? Theme.goldBright : Theme.textSecondary)
@@ -750,8 +755,8 @@ struct TopicChip: View {
         .buttonStyle(.plain)
         .onHover { hover = $0 }
         .disabled(locked)
-        .accessibilityLabel("\(topic.title), \(count) hadiths")
-        .accessibilityValue(selected ? "selected" : "not selected")
+        .accessibilityLabel("\(topic.title), \(Words.hadiths(count))")
+        .accessibilityValue(selected ? tr("নির্বাচিত", "selected") : tr("নির্বাচিত নয়", "not selected"))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
@@ -763,29 +768,29 @@ struct NotificationsView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageHeader(title: "Enable Notifications", subtitle: "DailyHadith needs your permission to show hadiths")
+            PageHeader(title: tr("নোটিফিকেশন চালু করুন", "Enable Notifications"), subtitle: tr("হাদিস দেখাতে DailyHadith-এর আপনার অনুমতি প্রয়োজন", "DailyHadith needs your permission to show hadiths"))
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     statusCard
                     switch model.authStatus {
                     case .notDetermined:
-                        steps(title: "Turn on notifications", items: [
-                            "Click **Allow Notifications** above.",
-                            "Choose **Allow** in the message from macOS.",
+                        steps(title: tr("নোটিফিকেশন চালু করুন", "Turn on notifications"), items: [
+                            tr("ওপরের **নোটিফিকেশন অনুমতি দিন** বাটনে ক্লিক করুন।", "Click **Allow Notifications** above."),
+                            tr("macOS-এর বার্তায় **Allow** বেছে নিন।", "Choose **Allow** in the message from macOS."),
                         ])
                     case .authorized, .provisional:
-                        steps(title: "Keep each hadith on screen until you close it", items: [
-                            "Click **Open Notification Settings** above.",
-                            "Click **DailyHadith**.",
-                            "Set the style to **Persistent** (called **Alerts** on older macOS).",
+                        steps(title: tr("বন্ধ না করা পর্যন্ত প্রতিটি হাদিস স্ক্রিনে রাখুন", "Keep each hadith on screen until you close it"), items: [
+                            tr("ওপরের **নোটিফিকেশন সেটিংস খুলুন** লিংকে ক্লিক করুন।", "Click **Open Notification Settings** above."),
+                            tr("**DailyHadith**-এ ক্লিক করুন।", "Click **DailyHadith**."),
+                            tr("স্টাইল হিসেবে **Persistent** বেছে নিন (পুরনো macOS-এ এর নাম **Alerts**)।", "Set the style to **Persistent** (called **Alerts** on older macOS)."),
                         ])
                     default:
-                        steps(title: "Notifications are turned off. To turn them on:", items: [
-                            "Click **Open Notification Settings** above.",
-                            "Find **DailyHadith** in the list and click it.",
-                            "Turn on **Allow notifications**.",
-                            "Choose **Persistent** or **Temporary** as the style.",
-                            "Come back here. This page updates by itself.",
+                        steps(title: tr("নোটিফিকেশন বন্ধ আছে। চালু করতে:", "Notifications are turned off. To turn them on:"), items: [
+                            tr("ওপরের **নোটিফিকেশন সেটিংস খুলুন** লিংকে ক্লিক করুন।", "Click **Open Notification Settings** above."),
+                            tr("তালিকায় **DailyHadith** খুঁজে ক্লিক করুন।", "Find **DailyHadith** in the list and click it."),
+                            tr("**Allow notifications** চালু করুন।", "Turn on **Allow notifications**."),
+                            tr("স্টাইল হিসেবে **Persistent** বা **Temporary** বেছে নিন।", "Choose **Persistent** or **Temporary** as the style."),
+                            tr("এখানে ফিরে আসুন। এই পেজ নিজে থেকেই আপডেট হবে।", "Come back here. This page updates by itself."),
                         ])
                     }
                 }
@@ -811,11 +816,12 @@ struct NotificationsView: View {
             .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(on ? "Notifications are on" : "Notifications are off")
-                    .font(Fonts.display(21))
+                Text(on ? tr("নোটিফিকেশন চালু আছে", "Notifications are on") : tr("নোটিফিকেশন বন্ধ আছে", "Notifications are off"))
+                    .font(Fonts.heading(21))
                     .foregroundStyle(Theme.accentText)
                 if on, let next = model.nextEntry {
-                    Text("Next hadith: \(shortDate(next.date))")
+                    Text(tr("পরবর্তী হাদিস: ", "Next hadith: ") + shortDate(next.date))
+                        .font(.system(size: 15))
                         .foregroundStyle(Theme.textSecondary)
                 }
             }
@@ -826,16 +832,16 @@ struct NotificationsView: View {
             VStack(alignment: .trailing, spacing: 8) {
                 switch model.authStatus {
                 case .notDetermined:
-                    Button("Allow Notifications") { model.requestAuthorization() }
+                    Button(tr("নোটিফিকেশন অনুমতি দিন", "Allow Notifications")) { model.requestAuthorization() }
                         .buttonStyle(GreenButtonStyle())
                 case .authorized, .provisional:
-                    Button("Send a test notification") { model.sendTestNotification() }
+                    Button(tr("একটি পরীক্ষামূলক নোটিফিকেশন পাঠান", "Send a test notification")) { model.sendTestNotification() }
                         .buttonStyle(GreenButtonStyle())
-                        .help("A random hadith arrives in about 3 seconds")
+                        .help(tr("প্রায় ৩ সেকেন্ডের মধ্যে একটি হাদিস আসবে", "A random hadith arrives in about 3 seconds"))
                 default:
                     EmptyView()
                 }
-                Button("Open Notification Settings") { model.openNotificationSettings() }
+                Button(tr("নোটিফিকেশন সেটিংস খুলুন", "Open Notification Settings")) { model.openNotificationSettings() }
                     .buttonStyle(.link)
                     .foregroundStyle(Theme.goldText)
             }
@@ -848,12 +854,12 @@ struct NotificationsView: View {
     private func steps(title: String, items: [String]) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(title)
-                .font(Fonts.display(17))
+                .font(Fonts.heading(17))
                 .foregroundStyle(Theme.accentText)
                 .accessibilityAddTraits(.isHeader)
             ForEach(items.indices, id: \.self) { i in
                 HStack(alignment: .firstTextBaseline, spacing: 12) {
-                    Text("\(i + 1)")
+                    Text(Words.number(i + 1))
                         .font(.caption.weight(.bold))
                         .foregroundStyle(Theme.goldBright)
                         .frame(width: 24, height: 24)
@@ -861,8 +867,9 @@ struct NotificationsView: View {
                         .overlay(Circle().stroke(Theme.gold.opacity(0.7), lineWidth: 0.75))
                         .accessibilityHidden(true)
                     Text(.init(items[i]))
+                        .font(.system(size: 15))
                         .foregroundStyle(Theme.text)
-                        .accessibilityLabel(Text("Step \(i + 1): ") + Text(.init(items[i])))
+                        .accessibilityLabel(Text(tr("ধাপ ", "Step ") + Words.number(i + 1) + ": ") + Text(.init(items[i])))
                 }
             }
         }

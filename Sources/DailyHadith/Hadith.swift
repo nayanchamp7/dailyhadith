@@ -104,24 +104,24 @@ enum Topic: String, CaseIterable, Identifiable, Codable {
 
     var id: String { rawValue }
 
-    var title: String {
+    @MainActor var title: String {
         switch self {
-        case .faith: return "Faith & Belief"
-        case .knowledge: return "Knowledge & Qur'an"
-        case .purification: return "Purification"
-        case .prayer: return "Prayer"
-        case .fasting: return "Fasting & Ramadan"
-        case .charity: return "Zakat & Charity"
-        case .hajj: return "Hajj & Umrah"
-        case .hereafter: return "Death & the Hereafter"
-        case .manners: return "Good Manners"
-        case .family: return "Family & Marriage"
-        case .dealings: return "Trade & Dealings"
-        case .dailyLife: return "Food, Dress & Health"
-        case .dua: return "Du'a & Remembrance"
-        case .prophets: return "Prophets & Companions"
-        case .jihad: return "Jihad & Expeditions"
-        case .law: return "Law & Judgments"
+        case .faith: return tr("ঈমান ও আকীদা", "Faith & Belief")
+        case .knowledge: return tr("ইলম ও কুরআন", "Knowledge & Qur'an")
+        case .purification: return tr("পবিত্রতা", "Purification")
+        case .prayer: return tr("সালাত", "Prayer")
+        case .fasting: return tr("সাওম ও রমযান", "Fasting & Ramadan")
+        case .charity: return tr("যাকাত ও সাদাকা", "Zakat & Charity")
+        case .hajj: return tr("হজ্জ ও উমরাহ", "Hajj & Umrah")
+        case .hereafter: return tr("মৃত্যু ও আখিরাত", "Death & the Hereafter")
+        case .manners: return tr("আদব ও শিষ্টাচার", "Good Manners")
+        case .family: return tr("পরিবার ও বিবাহ", "Family & Marriage")
+        case .dealings: return tr("ব্যবসা ও লেনদেন", "Trade & Dealings")
+        case .dailyLife: return tr("খাদ্য, পোশাক ও চিকিৎসা", "Food, Dress & Health")
+        case .dua: return tr("দুআ ও যিকির", "Du'a & Remembrance")
+        case .prophets: return tr("নবী ও সাহাবী", "Prophets & Companions")
+        case .jihad: return tr("জিহাদ ও যুদ্ধাভিযান", "Jihad & Expeditions")
+        case .law: return tr("বিধান ও বিচার", "Law & Judgments")
         }
     }
 

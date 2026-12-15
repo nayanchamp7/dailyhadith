@@ -9,24 +9,30 @@ struct DailyHadithApp: App {
     var body: some Scene {
         // The window and menu bar icon are managed by AppDelegate.
         Settings { EmptyView() }
-            .commands {
-                // DailyHadith › Settings… (⌘,) opens the Settings page in the main window.
-                CommandGroup(replacing: .appSettings) {
-                    Button("Settings…") {
-                        AppModel.shared.page = .settings
-                        (NSApp.delegate as? AppDelegate)?.showWindow()
-                    }
-                    .keyboardShortcut(",", modifiers: .command)
-                }
-                CommandGroup(replacing: .newItem) {}
+            .commands { AppCommands() }
+    }
+}
+
+/// App menu: DailyHadith › Settings… (⌘,) opens the Settings page, in the app's language.
+struct AppCommands: Commands {
+    @ObservedObject var model = AppModel.shared
+
+    var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button(tr("সেটিংস…", "Settings…")) {
+                model.page = .settings
+                (NSApp.delegate as? AppDelegate)?.showWindow()
             }
+            .keyboardShortcut(",", modifiers: .command)
+        }
+        CommandGroup(replacing: .newItem) {}
     }
 }
 
 /// A Dock app with a star icon in the menu bar too, and one window with the three pages.
 /// Closing the window quits the app. Notifications still arrive: they are handed to macOS in advance.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate, NSMenuDelegate {
     private var window: NSWindow?
     private var statusItem: NSStatusItem?
     private var timer: Timer?
@@ -107,13 +113,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         item.button?.image = Self.menuBarImage()
         item.button?.setAccessibilityLabel("DailyHadith")
         let menu = NSMenu()
-        menu.addItem(withTitle: "Hadiths", action: #selector(openHadiths), keyEquivalent: "").target = self
-        menu.addItem(withTitle: "Settings", action: #selector(openSettings), keyEquivalent: ",").target = self
-        menu.addItem(withTitle: "Enable Notifications", action: #selector(openNotifications), keyEquivalent: "").target = self
+        menu.delegate = self      // titles follow the app language; set in menuNeedsUpdate
+        menu.addItem(withTitle: "", action: #selector(openHadiths), keyEquivalent: "").target = self
+        menu.addItem(withTitle: "", action: #selector(openSettings), keyEquivalent: ",").target = self
+        menu.addItem(withTitle: "", action: #selector(openNotifications), keyEquivalent: "").target = self
         menu.addItem(.separator())
-        menu.addItem(withTitle: "Quit DailyHadith", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menu.addItem(withTitle: "", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        menuNeedsUpdate(menu)
         item.menu = menu
         statusItem = item
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        let titles = [Page.hadiths.title, Page.settings.title, Page.notifications.title, "",
+                      tr("DailyHadith বন্ধ করুন", "Quit DailyHadith")]
+        for (item, title) in zip(menu.items, titles) where !item.isSeparatorItem { item.title = title }
     }
 
     /// The eight-pointed star as a template image, so macOS tints it for light and dark menu bars.

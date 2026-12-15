@@ -19,11 +19,11 @@ private struct PlanFile: Codable {
 enum Page: String, CaseIterable, Identifiable {
     case hadiths, settings, notifications
     var id: String { rawValue }
-    var title: String {
+    @MainActor var title: String {
         switch self {
-        case .hadiths: return "Hadiths"
-        case .settings: return "Settings"
-        case .notifications: return "Enable Notifications"
+        case .hadiths: return tr("হাদিস", "Hadiths")
+        case .settings: return tr("সেটিংস", "Settings")
+        case .notifications: return tr("নোটিফিকেশন", "Enable Notifications")   // short enough for the sidebar
         }
     }
     var icon: String {
@@ -61,6 +61,10 @@ final class AppModel: ObservableObject {
     /// "system" or a HadithLanguage raw value.
     @Published var languageChoice: String {
         didSet { save(); reschedule() }
+    }
+    /// Language of the app's own words. Bangla by default.
+    @Published var uiLanguage: UILanguage {
+        didSet { save() }
     }
     @Published var launchAtLogin: Bool {
         didSet { save(); applyLaunchAtLogin() }
@@ -107,6 +111,7 @@ final class AppModel: ObservableObject {
     private init() {
         times = defaults.array(forKey: "times") as? [Int] ?? [12 * 60, 17 * 60]
         languageChoice = defaults.string(forKey: "language") ?? HadithLanguage.ben.rawValue   // Bangla by default
+        uiLanguage = UILanguage(rawValue: defaults.string(forKey: "uiLanguage") ?? "") ?? .bn   // Bangla by default
         launchAtLogin = defaults.object(forKey: "launchAtLogin") as? Bool ?? true
         textScale = defaults.object(forKey: "textScale") as? Double ?? 1.0
         let savedTopics = Set((defaults.stringArray(forKey: "topics") ?? []).compactMap(Topic.init(rawValue:)))
@@ -120,6 +125,7 @@ final class AppModel: ObservableObject {
         guard !loading else { return }
         defaults.set(times, forKey: "times")
         defaults.set(languageChoice, forKey: "language")
+        defaults.set(uiLanguage.rawValue, forKey: "uiLanguage")
         defaults.set(launchAtLogin, forKey: "launchAtLogin")
         defaults.set(textScale, forKey: "textScale")
         defaults.set(topics.map(\.rawValue).sorted(), forKey: "topics")
