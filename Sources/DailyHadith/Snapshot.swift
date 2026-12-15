@@ -36,6 +36,14 @@ enum Snapshot {
         model.authStatus = UNAuthorizationStatusFrom(env["DAILYHADITH_AUTH"])
         if let lang = env["DAILYHADITH_LANG"] { model.languageChoice = lang }
         if let ui = env["DAILYHADITH_UI"].flatMap(UILanguage.init(rawValue:)) { model.uiLanguage = ui }   // bn or en
+        if let n = env["DAILYHADITH_SHARE"].flatMap(Int.init), let h = HadithStore.all[n] {   // share picture of hadith n
+            let lang = HadithLanguage(rawValue: model.languageChoice) ?? .ben
+            if let img = HadithShareImage.render(h, lang), let tiff = img.tiffRepresentation,
+               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+                try? png.write(to: URL(fileURLWithPath: dir).appendingPathComponent("share-\(n).png"))
+            }
+            if env["DAILYHADITH_SHARE_COPY"] == "1" { HadithShareImage.copyToPasteboard(h, lang) }
+        }
         if let t = env["DAILYHADITH_TOPICS"] {   // comma-separated Topic raw values; "|" applies steps in turn
             for step in t.split(separator: "|", omittingEmptySubsequences: false) {
                 model.topics = Set(step.split(separator: ",").compactMap { Topic(rawValue: String($0)) })

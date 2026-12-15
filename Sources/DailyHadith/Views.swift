@@ -511,7 +511,7 @@ struct HadithCard: View {
     let language: HadithLanguage
     let scale: Double
     let highlighted: Bool
-    @State private var copied = false
+    @State private var imageCopied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -600,24 +600,23 @@ struct HadithCard: View {
             .foregroundStyle(Theme.goldText)
             .help(tr("sunnah.com-এ এই হাদিসটি খুলুন", "Open this hadith on sunnah.com"))
             .accessibilityLabel(tr("sunnah.com-এ সহীহ বুখারী \(Words.number(hadith.n)) খুলুন", "Open Sahih al-Bukhari \(hadith.n) on sunnah.com"))
-            Button(action: copy) {
-                Label(copied ? tr("কপি হয়েছে", "Copied") : tr("কপি", "Copy"), systemImage: copied ? "checkmark" : "doc.on.doc")
+            Button(action: copyImage) {
+                Label(imageCopied ? tr("ছবি কপি হয়েছে", "Image copied") : tr("ছবি কপি", "Copy image"),
+                      systemImage: imageCopied ? "checkmark" : "photo")
             }
             .buttonStyle(.borderless)
             .font(.system(size: 13 * scale, weight: .medium))
             .foregroundStyle(Theme.goldText)
-            .help(tr("আরবি, অনুবাদ ও সূত্র কপি করুন", "Copy the Arabic, translation and reference"))
+            .help(tr("হাদিসটি ছবি হিসেবে কপি করুন, যেকোনো চ্যাটে পেস্ট করে পাঠাতে পারবেন", "Copy this hadith as a picture to paste into any chat"))
         }
     }
 
-    private func copy() {
-        let text = "\(hadith.ara)\n\n\(hadith.translation(language))\n\n\(hadith.reference(language))\n\(hadith.sourceURL.absoluteString)"
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(text, forType: .string)
-        copied = true
+    private func copyImage() {
+        guard HadithShareImage.copyToPasteboard(hadith, language) else { return }
+        imageCopied = true
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
-                             userInfo: [.announcement: "Copied", .priority: NSAccessibilityPriorityLevel.medium.rawValue])
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+                             userInfo: [.announcement: tr("ছবি কপি হয়েছে", "Image copied"), .priority: NSAccessibilityPriorityLevel.medium.rawValue])
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { imageCopied = false }
     }
 }
 
