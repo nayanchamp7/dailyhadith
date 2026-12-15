@@ -239,7 +239,7 @@ struct HadithListView: View {
                 .foregroundStyle(Theme.accentText)
             if Calendar.current.isDateInToday(selectedDay), model.notificationsOn,
                let next = model.nextEntry, Calendar.current.isDateInToday(next.date) {
-                Text(tr("পরবর্তী হাদিস আসবে আজ \(Words.time(next.date))-এ।", "Next hadith arrives today at \(Words.time(next.date))."))
+                Text(tr("পরবর্তী হাদিস আসবে আজ \(Words.time(next.date))-এ (ইনশাআল্লাহ)।", "Next hadith arrives today at \(Words.time(next.date)) (Insha'Allah)."))
                     .font(.system(size: 15))
                     .foregroundStyle(Theme.textSecondary)
             }
@@ -272,7 +272,7 @@ struct HadithListView: View {
                 .font(Fonts.heading(24))
                 .foregroundStyle(Theme.accentText)
             if model.notificationsOn, let next = model.nextEntry {
-                Text(tr("আপনার প্রথম হাদিস আসবে \(shortDate(next.date))।", "Your first hadith arrives \(shortDate(next.date))."))
+                Text(tr("আপনার প্রথম হাদিস আসবে \(shortDate(next.date)) (ইনশাআল্লাহ)।", "Your first hadith arrives \(shortDate(next.date)) (Insha'Allah)."))
                     .font(.system(size: 15))
                     .foregroundStyle(Theme.textSecondary)
             } else {
@@ -621,9 +621,10 @@ struct SettingsView: View {
                 Section {
                     Stepper(value: Binding(get: { model.times.count }, set: { model.setTimesPerDay($0) }),
                             in: 1...AppModel.maxTimesPerDay) {
-                        LabeledContent(tr("দিনে কতবার", "Times per day")) {
-                            Text(Words.number(model.times.count)).monospacedDigit().foregroundStyle(Theme.text)
-                        }
+                        Text(tr("দিনে কতবার (\(Words.number(model.times.count)) বার)",
+                                "Times per day (\(model.times.count) \(model.times.count == 1 ? "time" : "times"))"))
+                            .monospacedDigit()
+                            .foregroundStyle(Theme.text)
                     }
                     ForEach(model.times.indices, id: \.self) { i in
                         DatePicker(tr("সময় ", "Time ") + Words.number(i + 1), selection: timeBinding(i), displayedComponents: .hourAndMinute)
