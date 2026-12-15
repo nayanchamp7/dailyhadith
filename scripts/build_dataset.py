@@ -66,7 +66,14 @@ def main():
             continue
         if len(b) > 550 or len(e) > 500:
             continue
-        ref = idx["ara"][n]["reference"]
+        ref = dict(idx["ara"][n]["reference"])
+        if not ref.get("book"):
+            # A few hadiths have no reference in the source (book 0). Take the book from
+            # the metadata's hadith-number ranges; the number inside the book is unknown (0).
+            details = data["eng"]["metadata"]["section_details"]
+            ref = {"book": next((int(k) for k, v in details.items() if int(k) > 0
+                                 and v["hadithnumber_first"] <= n <= v["hadithnumber_last"]), 0),
+                   "hadith": 0}
         hadiths.append({
             "n": n,
             "book": ref["book"],

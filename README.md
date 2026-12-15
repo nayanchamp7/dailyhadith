@@ -5,7 +5,32 @@ A Mac app (in the Dock, with a star icon in the menu bar) that sends an authenti
 ## Pages
 
 - **Hadiths**: the hadiths sent on one day, newest first, with Arabic, translation, reference, source link and a Copy button. A sticky date filter under the header picks the day (arrows, a large date button that opens a calendar, or Today / ⌘T); it opens on today.
-- **Settings**: times per day (1 to 6, default 2), a time picker per slot, translation language (default: the Mac's language, otherwise English), open at login.
+- **Settings**: times per day (1 to 6, default 2), a time picker per slot, **topics** to receive (multi-select, all by default), translation language (default Bangla), text size, open at login.
+
+## Topics
+
+The hadith source has no tags; its only grouping is Imam al-Bukhari's 97 books. DailyHadith groups whole books into 16 topics, so each hadith's topic comes from the book al-Bukhari placed it in:
+
+| Topic | Bukhari books | Hadiths |
+|---|---|---|
+| Faith & Belief | 1, 2, 82, 91, 96, 97 | 24 |
+| Knowledge & Qur'an | 3, 65, 66 | 22 |
+| Purification | 4–7 | 17 |
+| Prayer | 8–22 | 73 |
+| Fasting & Ramadan | 30–33 | 16 |
+| Zakat & Charity | 24, 51 | 21 |
+| Hajj & Umrah | 25–29 | 26 |
+| Death & the Hereafter | 23, 81, 92 | 47 |
+| Good Manners | 53, 78, 79 | 47 |
+| Family & Marriage | 55, 67, 68, 69, 85 | 25 |
+| Trade & Dealings | 34–50, 52, 54 | 27 |
+| Food, Dress & Health | 70–77 | 46 |
+| Du'a & Remembrance | 80 | 13 |
+| Prophets & Companions | 59–64 | 58 |
+| Jihad & Expeditions | 56, 57, 58 | 43 |
+| Law & Judgments | 83, 84, 86–90, 93–95 | 15 |
+
+Only hadiths from the chosen topics are scheduled. Changing topics re-picks all upcoming hadiths. When every hadith in the chosen topics has been sent, a new cycle starts for those topics only.
 - **Enable Notifications**: permission status, an Allow button, and steps for turning notifications on in System Settings.
 
 ## Design

@@ -9,6 +9,8 @@ import SwiftUI
 ///     DAILYHADITH_AUTH=0|1|2     notification permission to show (default 2, allowed)
 ///     DAILYHADITH_EMPTY=1        empty hadith list
 ///     DAILYHADITH_CALENDAR=1     render only the date filter's calendar (calendar.png)
+///     DAILYHADITH_TOPICS=a,b     chosen topics (Topic raw values)
+///     DAILYHADITH_HEIGHT=N       window height (default 700)
 ///     DAILYHADITH_DAYS_AGO=N     date filter on the Hadiths page set to N days ago
 ///   DAILYHADITH_ICON=/file.png  renders the 1024 px app icon and quits.
 enum Snapshot {
@@ -32,6 +34,9 @@ enum Snapshot {
         model.loadPreviewData(empty: env["DAILYHADITH_EMPTY"] == "1")
         model.authStatus = UNAuthorizationStatusFrom(env["DAILYHADITH_AUTH"])
         if let lang = env["DAILYHADITH_LANG"] { model.languageChoice = lang }
+        if let t = env["DAILYHADITH_TOPICS"] {   // comma-separated Topic raw values
+            model.topics = Set(t.split(separator: ",").compactMap { Topic(rawValue: String($0)) })
+        }
         if let ago = env["DAILYHADITH_DAYS_AGO"].flatMap(Int.init) {   // date filter set to N days ago
             model.filterDay = Calendar.current.date(byAdding: .day, value: -ago, to: Date())
         }
@@ -56,7 +61,8 @@ enum Snapshot {
             }
             return true
         }
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: 700),
+        let height = env["DAILYHADITH_HEIGHT"].flatMap(Double.init) ?? 700
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1000, height: height),
                               styleMask: [.titled, .fullSizeContentView], backing: .buffered, defer: false)
         window.titlebarAppearsTransparent = true
         window.contentView = NSHostingView(rootView: RootView())

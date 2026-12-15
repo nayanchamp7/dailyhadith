@@ -571,7 +571,7 @@ struct HadithCard: View {
     private var footer: some View {
         HStack(spacing: 16) {
             if !hadith.bookName.isEmpty {
-                Text(verbatim: "Book \(hadith.book): \(hadith.bookName)  ·  Hadith \(hadith.bookHadith)")
+                Text(verbatim: "Book \(hadith.book): \(hadith.bookName)" + (hadith.bookHadith > 0 ? "  ·  Hadith \(hadith.bookHadith)" : ""))
                     .font(.system(size: 13 * scale))
                     .foregroundStyle(Theme.textSecondary)
                     .lineLimit(2)
@@ -632,6 +632,30 @@ struct SettingsView: View {
                 }
 
                 Section {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 255), spacing: 10)], spacing: 10) {
+                        ForEach(Topic.allCases) { topic in
+                            TopicChip(topic: topic, count: Self.topicCounts[topic, default: 0],
+                                      selected: model.topics.contains(topic),
+                                      locked: model.topics == [topic]) {
+                                if model.topics.contains(topic) { model.topics.remove(topic) }
+                                else { model.topics.insert(topic) }
+                            }
+                        }
+                    }
+                    .padding(.vertical, 4)
+                } header: {
+                    HStack {
+                        sectionHeader("Topics", icon: "square.grid.2x2")
+                        Spacer()
+                        Button("Select all") { model.topics = Set(Topic.allCases) }
+                            .buttonStyle(.borderless)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(Theme.goldText)
+                            .disabled(model.topics.count == Topic.allCases.count)
+                    }
+                }
+
+                Section {
                     Picker("Translation", selection: $model.languageChoice) {
                         Text("System default (\(HadithLanguage.system.displayName))").tag("system")
                         Divider()
@@ -659,6 +683,10 @@ struct SettingsView: View {
         }
     }
 
+    /// How many of the bundled hadiths each topic has.
+    static let topicCounts: [Topic: Int] =
+        Dictionary(grouping: HadithStore.all.values, by: \.topic).mapValues(\.count)
+
     private func sectionHeader(_ title: String, icon: String) -> some View {
         Label {
             Text(title).font(Fonts.display(17)).foregroundStyle(Theme.accentText)
@@ -677,6 +705,54 @@ struct SettingsView: View {
             guard model.times.indices.contains(i) else { return }
             model.times[i] = (c.hour ?? 0) * 60 + (c.minute ?? 0)
         }
+    }
+}
+
+/// One selectable topic in Settings: icon, name and number of hadiths. The last selected
+/// topic cannot be turned off, so there is always something to receive.
+struct TopicChip: View {
+    let topic: Topic
+    let count: Int
+    let selected: Bool
+    let locked: Bool
+    let toggle: () -> Void
+    @State private var hover = false
+
+    var body: some View {
+        Button(action: toggle) {
+            HStack(spacing: 10) {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 17, weight: .medium))
+                    .foregroundStyle(selected ? Theme.goldBright : Theme.textSecondary)
+                Image(systemName: topic.icon)
+                    .font(.system(size: 14, weight: .medium))
+                    .frame(width: 18)
+                    .foregroundStyle(selected ? Theme.goldBright : Theme.goldText)
+                Text(topic.title)
+                    .font(.system(size: 14, weight: selected ? .semibold : .regular))
+                    .foregroundStyle(selected ? Color(hex: 0xFBF6E6) : Theme.text)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.85)
+                Spacer(minLength: 4)
+                Text("\(count)")
+                    .font(.system(size: 12, weight: .semibold))
+                    .monospacedDigit()
+                    .foregroundStyle(selected ? Theme.goldBright : Theme.textSecondary)
+            }
+            .padding(.horizontal, 12)
+            .frame(height: 40)
+            .background(RoundedRectangle(cornerRadius: 10)
+                .fill(selected ? Theme.green : (hover ? Theme.page.opacity(0.9) : Theme.page)))
+            .overlay(RoundedRectangle(cornerRadius: 10)
+                .stroke(selected ? Theme.gold.opacity(0.8) : Theme.cardBorder, lineWidth: 1))
+            .contentShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .buttonStyle(.plain)
+        .onHover { hover = $0 }
+        .disabled(locked)
+        .accessibilityLabel("\(topic.title), \(count) hadiths")
+        .accessibilityValue(selected ? "selected" : "not selected")
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
     }
 }
 

@@ -65,6 +65,16 @@ final class AppModel: ObservableObject {
     @Published var launchAtLogin: Bool {
         didSet { save(); applyLaunchAtLogin() }
     }
+    /// Topics to receive hadiths from. All by default; never empty.
+    @Published var topics: Set<Topic> {
+        didSet {
+            if topics.isEmpty { topics = oldValue; return }   // keep at least one
+            guard topics != oldValue else { return }
+            // New topics: pick every upcoming hadith again, so added topics show up right away.
+            if !loading { plan.upcoming.removeAll { $0.date > Date() } }
+            save(); reschedule()
+        }
+    }
     /// Reading size for hadith text: 0.9 small, 1 default, 1.15 large, 1.3 extra large.
     @Published var textScale: Double {
         didSet { save() }
@@ -99,6 +109,8 @@ final class AppModel: ObservableObject {
         languageChoice = defaults.string(forKey: "language") ?? HadithLanguage.ben.rawValue   // Bangla by default
         launchAtLogin = defaults.object(forKey: "launchAtLogin") as? Bool ?? true
         textScale = defaults.object(forKey: "textScale") as? Double ?? 1.0
+        let savedTopics = Set((defaults.stringArray(forKey: "topics") ?? []).compactMap(Topic.init(rawValue:)))
+        topics = savedTopics.isEmpty ? Set(Topic.allCases) : savedTopics
         plan = Self.loadPlan()
         delivered = plan.delivered
         loading = false
@@ -110,6 +122,7 @@ final class AppModel: ObservableObject {
         defaults.set(languageChoice, forKey: "language")
         defaults.set(launchAtLogin, forKey: "launchAtLogin")
         defaults.set(textScale, forKey: "textScale")
+        defaults.set(topics.map(\.rawValue).sorted(), forKey: "topics")
     }
 
     func setTimesPerDay(_ count: Int) {
@@ -134,15 +147,18 @@ final class AppModel: ObservableObject {
         let fired = plan.upcoming.filter { $0.date <= now }
         plan.delivered.append(contentsOf: fired)
         plan.used.append(contentsOf: fired.map(\.n))
-        // Slots already planned keep their hadith, so a refresh changes nothing at macOS's end.
-        let planned = Dictionary(plan.upcoming.filter { $0.date > now }.map { ($0.date, $0.n) },
+        // Only hadiths from the chosen topics.
+        let all = HadithStore.all.values.filter { topics.contains($0.topic) }.map(\.n)
+        let allowed = Set(all)
+        // Slots already planned keep their hadith, so a refresh changes nothing at macOS's end,
+        // unless the hadith is no longer in a chosen topic.
+        let planned = Dictionary(plan.upcoming.filter { $0.date > now && allowed.contains($0.n) }.map { ($0.date, $0.n) },
                                  uniquingKeysWith: { first, _ in first })
         plan.upcoming = []
 
         // 2. Plan the coming days with hadiths not shown yet in this cycle.
         let slots = Array(Set(times)).sorted()
         let days = max(1, min(30, Self.maxPending / max(slots.count, 1)))
-        let all = Array(HadithStore.all.keys)
         var used = Set(plan.used).union(planned.values)
         var cal = Calendar.current
         cal.timeZone = .current
@@ -157,10 +173,15 @@ final class AppModel: ObservableObject {
                 var n = planned[date]
                 if n == nil {
                     var pool = all.filter { !used.contains($0) }
-                    if pool.isEmpty {           // every hadith shown: start a new cycle
-                        used = Set(planned.values)
-                        plan.used = []
-                        pool = all.filter { !used.contains($0) }
+                    if pool.isEmpty {
+                        // Every hadith in the chosen topics has been shown: start a new cycle for
+                        // these topics only (other topics keep their history), avoiding the most
+                        // recent picks where possible.
+                        used.subtract(allowed)
+                        plan.used.removeAll { allowed.contains($0) }
+                        let recent = Set(plan.upcoming.suffix(max(0, all.count / 2)).map(\.n))
+                        pool = all.filter { !recent.contains($0) }
+                        if pool.isEmpty { pool = all }
                     }
                     n = pool.randomElement()
                 }

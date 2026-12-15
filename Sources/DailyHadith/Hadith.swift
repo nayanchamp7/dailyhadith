@@ -90,3 +90,90 @@ enum HadithLanguage: String, CaseIterable, Identifiable {
         return .eng
     }
 }
+
+// MARK: - Topics
+
+/// What a hadith is about, for choosing which hadiths to receive.
+///
+/// The source (fawazahmed0/hadith-api) has no tags; its only grouping is Imam al-Bukhari's own
+/// 97 books. Each topic is a set of whole books, so a hadith's topic follows from the book
+/// al-Bukhari placed it in, never from guessing at its text. Every book belongs to exactly one topic.
+enum Topic: String, CaseIterable, Identifiable, Codable {
+    case faith, knowledge, purification, prayer, fasting, charity, hajj, hereafter
+    case manners, family, dealings, dailyLife, dua, prophets, jihad, law
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .faith: return "Faith & Belief"
+        case .knowledge: return "Knowledge & Qur'an"
+        case .purification: return "Purification"
+        case .prayer: return "Prayer"
+        case .fasting: return "Fasting & Ramadan"
+        case .charity: return "Zakat & Charity"
+        case .hajj: return "Hajj & Umrah"
+        case .hereafter: return "Death & the Hereafter"
+        case .manners: return "Good Manners"
+        case .family: return "Family & Marriage"
+        case .dealings: return "Trade & Dealings"
+        case .dailyLife: return "Food, Dress & Health"
+        case .dua: return "Du'a & Remembrance"
+        case .prophets: return "Prophets & Companions"
+        case .jihad: return "Jihad & Expeditions"
+        case .law: return "Law & Judgments"
+        }
+    }
+
+    var icon: String {
+        switch self {
+        case .faith: return "sparkles"
+        case .knowledge: return "book.closed"
+        case .purification: return "drop"
+        case .prayer: return "moon.stars"
+        case .fasting: return "moon"
+        case .charity: return "hand.raised"
+        case .hajj: return "figure.walk"
+        case .hereafter: return "hourglass"
+        case .manners: return "heart"
+        case .family: return "person.2"
+        case .dealings: return "scalemass"
+        case .dailyLife: return "leaf"
+        case .dua: return "hands.sparkles"
+        case .prophets: return "person.3"
+        case .jihad: return "shield"
+        case .law: return "building.columns"
+        }
+    }
+
+    /// Sahih al-Bukhari book numbers in this topic (names as in the source's metadata).
+    var books: Set<Int> {
+        switch self {
+        case .faith: return [1, 2, 82, 91, 96, 97]            // Revelation, Belief, Divine Will, Dreams, Holding to Qur'an & Sunnah, Tawheed
+        case .knowledge: return [3, 65, 66]                  // Knowledge, Tafseer, Virtues of the Qur'an
+        case .purification: return Set(4...7)                // Wudu', Ghusl, Menstrual Periods, Tayammum
+        case .prayer: return Set(8...22)                     // Salat through Forgetfulness in Prayer
+        case .fasting: return Set(30...33)                   // Fasting, Taraweeh, Night of Qadr, I'tikaf
+        case .charity: return [24, 51]                       // Zakat, Gifts
+        case .hajj: return Set(25...29)                      // Hajj, Umrah, Prevented Pilgrims, Hunting on Pilgrimage, Madinah
+        case .hereafter: return [23, 81, 92]                 // Funerals, Softening the Heart, Afflictions & End of the World
+        case .manners: return [53, 78, 79]                   // Peacemaking, Good Manners (Adab), Asking Permission
+        case .family: return [55, 67, 68, 69, 85]            // Wills, Marriage, Divorce, Supporting the Family, Inheritance
+        case .dealings: return Set(34...50).union([52, 54])  // Sales through Makaatib (incl. Oppressions), Witnesses, Conditions
+        case .dailyLife: return Set(70...77)                 // Food, Aqiqa, Slaughtering, Adahi, Drinks, Patients, Medicine, Dress
+        case .dua: return [80]                               // Invocations
+        case .prophets: return Set(59...64)                  // Creation, Prophets, Virtues, Companions, Ansaar, Maghaazi
+        case .jihad: return [56, 57, 58]                     // Jihaad, Khumus, Jizyah
+        case .law: return [83, 84, 86, 87, 88, 89, 90, 93, 94, 95]   // Oaths, Expiation, Hudood, Diyat, Apostates, Coercion, Tricks, Judgments, Wishes, Truthful Reports
+        }
+    }
+
+    /// The topic of a Bukhari book. Books not listed above fall under Faith & Belief.
+    static func of(book: Int) -> Topic {
+        allCases.first { $0.books.contains(book) } ?? .faith
+    }
+}
+
+extension Hadith {
+    var topic: Topic { Topic.of(book: book) }
+}
