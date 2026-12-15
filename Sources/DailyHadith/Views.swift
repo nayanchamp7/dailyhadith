@@ -708,6 +708,9 @@ struct SettingsView: View {
             }
             .formStyle(.grouped)
             .font(.system(size: 14))
+            // Some macOS versions draw picker values in the tint colour: the app-wide dark green
+            // is unreadable on the dark-mode form, so Settings uses green in light, gold in dark.
+            .tint(Theme.accentText)
             .scrollContentBackground(.hidden)
         }
     }
