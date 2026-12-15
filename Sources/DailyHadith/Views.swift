@@ -604,9 +604,9 @@ struct HadithCard: View {
                 Label(imageCopied ? tr("ছবি কপি হয়েছে", "Image copied") : tr("ছবি কপি", "Copy image"),
                       systemImage: imageCopied ? "checkmark" : "photo")
             }
-            .buttonStyle(.borderless)
-            .font(.system(size: 13 * scale, weight: .medium))
-            .foregroundStyle(Theme.goldText)
+            .buttonStyle(OutlineButtonStyle())
+            .font(.system(size: 13 * scale, weight: .semibold))
+            .fixedSize()
             .help(tr("হাদিসটি ছবি হিসেবে কপি করুন, যেকোনো চ্যাটে পেস্ট করে পাঠাতে পারবেন", "Copy this hadith as a picture to paste into any chat"))
         }
     }
@@ -617,6 +617,35 @@ struct HadithCard: View {
         NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
                              userInfo: [.announcement: tr("ছবি কপি হয়েছে", "Image copied"), .priority: NSAccessibilityPriorityLevel.medium.rawValue])
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { imageCopied = false }
+    }
+}
+
+/// A small outlined action button: gold border and text, a light gold fill on hover, darker when pressed.
+struct OutlineButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        OutlineButton(configuration: configuration)
+    }
+
+    private struct OutlineButton: View {
+        let configuration: Configuration
+        @State private var hovering = false
+
+        var body: some View {
+            configuration.label
+                .foregroundStyle(Theme.goldText)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Theme.gold.opacity(configuration.isPressed ? 0.28 : hovering ? 0.16 : 0.08))
+                )
+                .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .strokeBorder(Theme.gold.opacity(0.85), lineWidth: 1))
+                .padding(1)
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .onHover { hovering = $0 }
+                .animation(.easeOut(duration: 0.12), value: hovering)
+        }
     }
 }
 
