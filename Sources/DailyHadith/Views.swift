@@ -244,10 +244,25 @@ struct HadithListView: View {
                     .font(.system(size: 15))
                     .foregroundStyle(Theme.textSecondary)
             }
+            // Earlier hadiths are on other days (e.g. right after an update, before today's first
+            // one arrives): one click shows the most recent day that has hadiths.
+            if let earlier = latestDayBefore(selectedDay) {
+                Button(tr("আগের হাদিসগুলো দেখুন", "Show earlier hadiths") + "  ·  " + Words.longDate(earlier)) {
+                    dayBinding.wrappedValue = earlier
+                }
+                .buttonStyle(GreenButtonStyle())
+                .padding(.top, 6)
+            }
         }
         .multilineTextAlignment(.center)
         .padding(40)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    /// The latest day before `day` with at least one hadith.
+    private func latestDayBefore(_ day: Date) -> Date? {
+        let start = Calendar.current.startOfDay(for: day)
+        return model.delivered.map(\.date).filter { $0 < start }.max()
     }
 
     private var subtitle: String {
