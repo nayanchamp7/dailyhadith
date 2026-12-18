@@ -3,6 +3,7 @@ import SwiftUI
 /// About: what the app is and its version, then a note from the maker asking for a dua.
 struct AboutView: View {
     @ObservedObject var model = AppModel.shared
+    @ObservedObject var updater = Updater.shared
 
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0.0"
@@ -51,12 +52,76 @@ struct AboutView: View {
                         "Source: Sahih al-Bukhari (\(HadithStore.all.count) hadiths) · sunnah.com"))
                     .font(.system(size: 13))
                     .foregroundStyle(Theme.textSecondary)
+                Divider().padding(.vertical, 4)
+                updateSection
             }
         }
         .padding(22)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14).fill(Theme.card))
         .overlay(RoundedRectangle(cornerRadius: 14).stroke(Theme.cardBorder))
+    }
+
+    /// "আপডেট দেখুন", what the last check found, and the automatic-update switch.
+    private var updateSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 12) {
+                Button {
+                    updater.check()
+                } label: {
+                    Label(tr("আপডেট দেখুন", "Check for Updates"), systemImage: "arrow.triangle.2.circlepath")
+                }
+                .buttonStyle(OutlineButtonStyle())
+                .font(.system(size: 14, weight: .semibold))
+                .fixedSize()
+                .disabled(busy)
+                if case .installed = updater.state {
+                    Button {
+                        updater.restart()
+                    } label: {
+                        Label(tr("এখনই রিস্টার্ট করুন", "Restart Now"), systemImage: "arrow.clockwise")
+                    }
+                    .buttonStyle(GreenButtonStyle())
+                }
+                if busy { ProgressView().controlSize(.small) }
+            }
+            if let status {
+                Text(status)
+                    .font(.system(size: 14))
+                    .foregroundStyle(isError ? Color.red : Theme.accentText)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Toggle(tr("নতুন ভার্সন এলে নিজে থেকে আপডেট হবে", "Update automatically when a new version is out"),
+                   isOn: $updater.automatic)
+                .toggleStyle(.checkbox)
+                .font(.system(size: 13))
+                .foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    private var busy: Bool {
+        switch updater.state {
+        case .checking, .downloading: return true
+        default: return false
+        }
+    }
+
+    private var isError: Bool {
+        if case .failed = updater.state { return true }
+        return false
+    }
+
+    private var status: String? {
+        switch updater.state {
+        case .idle: return nil
+        case .checking: return tr("আপডেট খোঁজা হচ্ছে…", "Checking for updates…")
+        case .upToDate: return tr("আপনি সর্বশেষ ভার্সন (\(Words.digits(version))) ব্যবহার করছেন।",
+                                  "You have the latest version (\(version)).")
+        case .downloading(let v): return tr("নতুন ভার্সন \(Words.digits(v)) নামানো হচ্ছে…", "Downloading version \(v)…")
+        case .installed(let v): return tr("ভার্সন \(Words.digits(v)) ইনস্টল হয়েছে। রিস্টার্ট করলে চালু হবে।",
+                                          "Version \(v) is installed. It starts after a restart.")
+        case .failed(let why): return tr("আপডেট করা যায়নি: ", "Could not update: ") + why
+        }
     }
 
     private var makerCard: some View {

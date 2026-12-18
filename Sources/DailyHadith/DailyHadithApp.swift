@@ -25,6 +25,13 @@ struct AppCommands: Commands {
             }
             .keyboardShortcut(",", modifiers: .command)
         }
+        CommandGroup(after: .appInfo) {
+            Button(tr("আপডেট দেখুন…", "Check for Updates…")) {
+                model.page = .about
+                (NSApp.delegate as? AppDelegate)?.showWindow()
+                Updater.shared.check()
+            }
+        }
         CommandGroup(replacing: .newItem) {}
     }
 }
@@ -45,6 +52,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         NSApp.setActivationPolicy(.regular)
         UNUserNotificationCenter.current().delegate = self
         setUpMenuBar()
+        Updater.shared.start()
 
         // Diagnostics: `open --env DAILYHADITH_SEND_TEST=1 DailyHadith.app` sends a test notification
         // a few seconds after launch, while the window is in front.

@@ -66,6 +66,16 @@ Translations: Bangla, English, Urdu, Indonesian, Turkish, French, Russian, Tamil
 - **Scholar review.** The texts come from the dataset as they are. Have a qualified person review `hadiths.json` (at least the Arabic and Bangla) before a public release.
 - **Translation rights.** The Bangla translator is not named in the dataset (the texts cite Islamic Foundation and Adhunik Prokashoni numbers). Confirm permission before a public release.
 
+## Updates
+
+The app updates itself from this repo's GitHub Releases, so nobody needs a new zip.
+
+- **Automatic** (on by default, a checkbox on the About page): 20 seconds after launch and every 6 hours the app asks GitHub for the latest release. A newer one is downloaded, checked (same bundle id, the version the tag names, a valid signature) and put in place of the installed app. It runs from the next launch.
+- **Manual**: About › "আপডেট দেখুন" (or DailyHadith › "আপডেট দেখুন…" in the menu bar) checks at once and says what it found. After an install, "এখনই রিস্টার্ট করুন" restarts into the new version.
+- **Publishing a version**: `./scripts/release.sh 1.2.0 "what changed"`. It sets the version, commits, tags `v1.2.0`, pushes, builds, zips and publishes the GitHub release. Needs the GitHub CLI once: `brew install gh && gh auth login`.
+- The first version with the updater still has to be installed by hand; every version after it arrives by itself. The app must be in Applications (macOS will not let an app opened straight from Downloads replace itself).
+- Test without GitHub: serve a JSON like GitHub's (`tag_name`, `assets[].browser_download_url`) and open the app with `open --env DAILYHADITH_UPDATE_URL=http://127.0.0.1:8766/latest.json build/DailyHadith.app`.
+
 ## Build
 
 Needs only the Xcode Command Line Tools (no Xcode).
