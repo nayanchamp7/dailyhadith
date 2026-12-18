@@ -100,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
 
     func applicationDidBecomeActive(_ notification: Notification) {
         model.refreshAuthorization()
+        model.markSeenIfVisible()
     }
 
     /// When started at login the Mac has only just booted or the user just logged in.
@@ -174,6 +175,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
         NSApp.activate(ignoringOtherApps: true)
         window?.makeKeyAndOrderFront(nil)
+        // Activation can finish a moment after the window shows.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.model.markSeenIfVisible() }
     }
 
     // MARK: Notifications
@@ -187,6 +190,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 1_000_000_000)
             AppModel.shared.reschedule()
+            AppModel.shared.markSeenIfVisible()   // arrived while the list is open: already seen
         }
     }
 

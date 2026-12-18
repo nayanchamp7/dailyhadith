@@ -115,7 +115,14 @@ final class AppModel: ObservableObject {
     /// Debug snapshots: no calls to the notification system.
     var previewMode = false
     @Published private(set) var loginItemNeedsApproval = false
-    @Published var page: Page = .hadiths
+    @Published var page: Page = .hadiths {
+        didSet { if page == .hadiths { markSeenIfVisible() } }
+    }
+    /// Hadiths delivered after this time are unseen: their count is the red badge on the Dock icon.
+    /// Saved, so the badge survives quitting (closing the window quits the app).
+    private var seenUntil: Date
+    /// Delivered hadiths the user has not looked at yet.
+    var unseenCount: Int { delivered.filter { $0.date > seenUntil }.count }
     @Published var focusedHadith: Int?
     /// Day shown on the Hadiths page; nil means today (and keeps meaning today after midnight).
     /// Not saved: every launch starts on today.
@@ -141,6 +148,7 @@ final class AppModel: ObservableObject {
         bookReminderOn = defaults.bool(forKey: "bookReminderOn")
         bookReminderTime = defaults.object(forKey: "bookReminderTime") as? Int ?? 21 * 60
         readBooks = (defaults.dictionary(forKey: "readBooks") as? [String: Date]) ?? [:]
+        seenUntil = defaults.object(forKey: "seenUntil") as? Date ?? Date()   // first launch: nothing unseen
         let savedTopics = Set((defaults.stringArray(forKey: "topics") ?? []).compactMap(Topic.init(rawValue:)))
         topics = savedTopics.isEmpty ? Set(Topic.allCases) : savedTopics
         activeTopics = topics
@@ -161,6 +169,7 @@ final class AppModel: ObservableObject {
         defaults.set(bookReminderOn, forKey: "bookReminderOn")
         defaults.set(bookReminderTime, forKey: "bookReminderTime")
         defaults.set(readBooks, forKey: "readBooks")
+        defaults.set(seenUntil, forKey: "seenUntil")
     }
 
     func setTimesPerDay(_ count: Int) {
@@ -203,6 +212,9 @@ final class AppModel: ObservableObject {
         cal.timeZone = .current
         let today = cal.startOfDay(for: now)
         var requests: [UNNotificationRequest] = []
+        // Each planned hadith carries the badge number the Dock icon should show once it arrives,
+        // so the badge counts up even while the app is not running.
+        let unseenNow = plan.delivered.filter { $0.date > seenUntil }.count
 
         for day in 0..<days {
             guard let base = cal.date(byAdding: .day, value: day, to: today) else { continue }
@@ -228,13 +240,14 @@ final class AppModel: ObservableObject {
                 used.insert(n)
                 let entry = PlanEntry(date: date, n: n)
                 plan.upcoming.append(entry)
-                requests.append(makeRequest(entry, hadith, cal))
+                requests.append(makeRequest(entry, hadith, cal, badge: unseenNow + plan.upcoming.count))
             }
         }
 
         Self.savePlan(plan)
         delivered = plan.delivered
         nextEntry = plan.upcoming.first
+        updateBadge()
 
         scheduleGeneration += 1
         sync(requests, generation: scheduleGeneration, attempt: 1)
@@ -287,9 +300,10 @@ final class AppModel: ObservableObject {
     private static func sameContent(_ a: UNNotificationRequest, _ b: UNNotificationRequest) -> Bool {
         a.content.userInfo["n"] as? Int == b.content.userInfo["n"] as? Int
             && a.content.userInfo["lang"] as? String == b.content.userInfo["lang"] as? String
+            && a.content.badge == b.content.badge
     }
 
-    private func makeRequest(_ entry: PlanEntry, _ hadith: Hadith, _ cal: Calendar) -> UNNotificationRequest {
+    private func makeRequest(_ entry: PlanEntry, _ hadith: Hadith, _ cal: Calendar, badge: Int) -> UNNotificationRequest {
         let lang = language
         let content = UNMutableNotificationContent()
         content.title = "DailyHadith"
@@ -297,6 +311,7 @@ final class AppModel: ObservableObject {
         content.body = hadith.translation(lang)
         content.sound = .default
         content.threadIdentifier = "dailyhadith"
+        content.badge = NSNumber(value: badge)
         content.userInfo = ["n": hadith.n, "lang": lang.rawValue]
         let comps = cal.dateComponents([.year, .month, .day, .hour, .minute], from: entry.date)
         let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)
@@ -320,6 +335,32 @@ final class AppModel: ObservableObject {
             UNNotificationRequest(identifier: "dh-test-\(UUID().uuidString)", content: content, trigger: trigger)) { error in
             AppModel.log("test notification: \(error?.localizedDescription ?? "queued")")
         }
+    }
+
+    // MARK: Dock badge
+
+    /// Shows the number of unseen hadiths on the Dock icon, like Slack; none, no badge.
+    func updateBadge() {
+        guard !previewMode else { return }
+        let count = unseenCount
+        NSApp.dockTile.badgeLabel = count > 0 ? String(count) : nil
+        if #available(macOS 14, *) {
+            UNUserNotificationCenter.current().setBadgeCount(count)
+        }
+    }
+
+    /// The user is looking at the hadith list (app in front, window open, Hadiths page):
+    /// every delivered hadith counts as seen and the badge goes away.
+    func markSeenIfVisible() {
+        guard !loading, !previewMode, page == .hadiths, NSApp.isActive,
+              NSApp.windows.contains(where: { $0.isVisible && $0.title == "DailyHadith" }) else { return }
+        let now = Date()
+        // Hadiths that arrived since the last reschedule are still in `upcoming`; they count too.
+        let hadUnseen = unseenCount > 0 || plan.upcoming.contains { $0.date <= now }
+        seenUntil = now
+        save()
+        if hadUnseen { AppModel.log("hadiths seen, badge cleared") }
+        reschedule()   // new badge numbers for the planned hadiths, and the Dock badge cleared
     }
 
     // MARK: Subject books

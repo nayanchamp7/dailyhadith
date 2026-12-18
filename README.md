@@ -12,6 +12,8 @@ A Mac app (in the Dock, with a star icon in the menu bar) that sends an authenti
 
 The app's own words (menus, buttons, labels, dates and numbers) are in **Bangla by default**, since the first users are in Bangladesh. The DailyHadith logo and name stay as they are. Bukhari book names stay in English (the source has no Bangla names), and the time pickers in Settings are drawn by macOS in the Mac's own language.
 
+- **Dock badge**: like Slack, a red number on the Dock icon counts the hadiths that arrived since you last looked at the Hadiths page. It counts up even while the app is closed (each scheduled notification carries its badge number). It goes away when the app is in front with the Hadiths page showing. Book reminders and test notifications do not add to it.
+
 ## Topics
 
 The hadith source has no tags; its only grouping is Imam al-Bukhari's 97 books. DailyHadith groups whole books into 16 topics, so each hadith's topic comes from the book al-Bukhari placed it in:
