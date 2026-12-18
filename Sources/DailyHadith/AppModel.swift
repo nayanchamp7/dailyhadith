@@ -106,6 +106,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var readBooks: [String: Date] {
         didSet { save(); scheduleBookReminder() }
     }
+    /// The book the user picked for the reminder, per subject (subject id as text → book slug).
+    /// None picked: the first unread book of the subject.
+    @Published private(set) var chosenBooks: [String: String] {
+        didSet { save(); scheduleBookReminder() }
+    }
 
     // MARK: State
 
@@ -148,6 +153,7 @@ final class AppModel: ObservableObject {
         bookReminderOn = defaults.bool(forKey: "bookReminderOn")
         bookReminderTime = defaults.object(forKey: "bookReminderTime") as? Int ?? 21 * 60
         readBooks = (defaults.dictionary(forKey: "readBooks") as? [String: Date]) ?? [:]
+        chosenBooks = (defaults.dictionary(forKey: "chosenBooks") as? [String: String]) ?? [:]
         seenUntil = defaults.object(forKey: "seenUntil") as? Date ?? Date()   // first launch: nothing unseen
         let savedTopics = Set((defaults.stringArray(forKey: "topics") ?? []).compactMap(Topic.init(rawValue:)))
         topics = savedTopics.isEmpty ? Set(Topic.allCases) : savedTopics
@@ -169,6 +175,7 @@ final class AppModel: ObservableObject {
         defaults.set(bookReminderOn, forKey: "bookReminderOn")
         defaults.set(bookReminderTime, forKey: "bookReminderTime")
         defaults.set(readBooks, forKey: "readBooks")
+        defaults.set(chosenBooks, forKey: "chosenBooks")
         defaults.set(seenUntil, forKey: "seenUntil")
     }
 
@@ -368,10 +375,33 @@ final class AppModel: ObservableObject {
     /// Books of the chosen subject, in reading order.
     var subjectBooks: [Book] { BookStore.books(in: bookCategory) }
     /// The next book to read: the first unread one of the chosen subject.
-    var currentBook: Book? { subjectBooks.first { readBooks[$0.slug] == nil } }
+    /// The book the reminder names: the one the user picked if it is still unread,
+    /// else the first unread book of the subject.
+    var currentBook: Book? {
+        if let slug = chosenBooks[String(bookCategory)], let book = subjectBooks.first(where: { $0.slug == slug }),
+           !isRead(book) { return book }
+        return subjectBooks.first { !isRead($0) }
+    }
+    /// Unread books of the subject: the choices for the reminder.
+    var unreadSubjectBooks: [Book] { subjectBooks.filter { !isRead($0) } }
     func isRead(_ book: Book) -> Bool { readBooks[book.slug] != nil }
 
-    func markRead(_ book: Book) { readBooks[book.slug] = Date() }
+    /// Picks the book the reminder is for.
+    func chooseBook(_ book: Book) { chosenBooks[String(book.cat)] = book.slug }
+
+    /// Marks a book read. If it was the reminder's book, the reminder moves to the next unread
+    /// book after it in the list (back to the top at the end).
+    func markRead(_ book: Book) {
+        let wasCurrent = book == currentBook
+        if wasCurrent {
+            let books = BookStore.books(in: book.cat)
+            if let i = books.firstIndex(of: book),
+               let next = (books[(i + 1)...] + books[..<i]).first(where: { !isRead($0) }) {
+                chosenBooks[String(book.cat)] = next.slug
+            }
+        }
+        readBooks[book.slug] = Date()
+    }
     func markUnread(_ book: Book) { readBooks[book.slug] = nil }
 
     func openBook(_ book: Book) { NSWorkspace.shared.open(book.url) }

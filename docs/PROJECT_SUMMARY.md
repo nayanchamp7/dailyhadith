@@ -34,6 +34,8 @@ A macOS app that sends a random authentic hadith as a notification at set times 
 
 16. **Version 1.1.0 (2026-12-18):** default `VERSION` in `scripts/build_app.sh` raised from 1.0.0 to 1.1.0 for the Books page and the Dock badge (shown on the About page).
 
+17. **Pick the reminder's book (2026-12-18):** the owner asked that the user can choose which book the reminder is for. Books page: a "কোন বইয়ের রিমাইন্ডার" / "Book to be reminded of" picker (unread books of the subject) in the Reminder section, and a bell button on every unread row (filled gold on the picked book). Saved per subject in UserDefaults `chosenBooks` (subject id as text → slug), so each subject keeps its pick. `currentBook` = the picked book if still unread, else the first unread. Marking the picked book read moves the pick to the next unread book after it (wrapping to the top). Snapshot option `DAILYHADITH_CHOOSE=<index>`.
+
 ## 3. Owner's standing rules (apply in every session)
 
 - **Never add Claude as author or co-author.** No `Co-Authored-By: Claude` line in commits, and no "Generated with Claude Code" line in PRs. The owner's git identity is the only author.

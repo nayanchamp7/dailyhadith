@@ -16,6 +16,13 @@ struct BooksView: View {
                             Text(cat.title + " (" + Words.number(BookStore.books(in: cat.id).count) + ")").tag(cat.id)
                         }
                     }
+                    Picker(tr("কোন বইয়ের রিমাইন্ডার", "Book to be reminded of"), selection: bookBinding) {
+                        ForEach(model.unreadSubjectBooks) { book in
+                            Text(book.title).tag(book.slug)
+                        }
+                    }
+                    .disabled(model.currentBook == nil)
+                    .help(tr("এই বিষয়ের যে বইটির রিমাইন্ডার চান সেটি বেছে নিন", "Pick the book of this subject the reminder names"))
                     Toggle(tr("প্রতিদিন বই পড়ার রিমাইন্ডার", "Daily book reminder"), isOn: $model.bookReminderOn)
                     DatePicker(tr("রিমাইন্ডারের সময়", "Reminder time"), selection: timeBinding, displayedComponents: .hourAndMinute)
                         .disabled(!model.bookReminderOn)
@@ -103,6 +110,14 @@ struct BooksView: View {
         .accessibilityAddTraits(.isHeader)
     }
 
+    private var bookBinding: Binding<String> {
+        Binding {
+            model.currentBook?.slug ?? ""
+        } set: { slug in
+            if let book = BookStore.book(slug) { model.chooseBook(book) }
+        }
+    }
+
     private var timeBinding: Binding<Date> {
         Binding {
             let m = model.bookReminderTime
@@ -145,6 +160,19 @@ private struct BookRow: View {
                     .lineLimit(1)
             }
             Spacer(minLength: 8)
+            if !read {
+                Button {
+                    model.chooseBook(book)
+                } label: {
+                    Image(systemName: current ? "bell.fill" : "bell")
+                        .font(.system(size: 15))
+                        .foregroundStyle(current ? Theme.goldText : Theme.textSecondary)
+                }
+                .buttonStyle(.plain)
+                .help(current ? tr("এই বইটির রিমাইন্ডার আসবে", "The reminder names this book")
+                              : tr("এই বইটির রিমাইন্ডার নিন", "Get the reminder for this book"))
+                .accessibilityLabel(current ? tr("রিমাইন্ডার এই বইয়ের", "Reminder book") : tr("এই বইটির রিমাইন্ডার নিন", "Get the reminder for this book"))
+            }
             Button {
                 model.openBook(book)
             } label: {

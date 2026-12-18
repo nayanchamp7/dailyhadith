@@ -41,6 +41,9 @@ enum Snapshot {
             for b in model.subjectBooks.prefix(r) { model.markRead(b) }
         }
         if env["DAILYHADITH_BOOKS_ON"] == "1" { model.bookReminderOn = true }
+        if let i = env["DAILYHADITH_CHOOSE"].flatMap(Int.init), model.subjectBooks.indices.contains(i) {
+            model.chooseBook(model.subjectBooks[i])                                          // book picked for the reminder
+        }
         if let n = env["DAILYHADITH_SHARE"].flatMap(Int.init), let h = HadithStore.all[n] {   // share picture of hadith n
             let lang = HadithLanguage(rawValue: model.languageChoice) ?? .ben
             if let img = HadithShareImage.render(h, lang), let tiff = img.tiffRepresentation,
