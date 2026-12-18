@@ -12,7 +12,7 @@ BIN="$(swift build -c release --show-bin-path)/DailyHadith"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/DailyHadith"
-cp Resources/hadiths.json "$APP/Contents/Resources/"
+cp Resources/hadiths.json Resources/books.json "$APP/Contents/Resources/"
 [ -f Resources/AppIcon.icns ] && cp Resources/AppIcon.icns "$APP/Contents/Resources/"
 
 cat > "$APP/Contents/Info.plist" <<PLIST

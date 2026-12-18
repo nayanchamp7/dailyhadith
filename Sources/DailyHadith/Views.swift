@@ -20,6 +20,7 @@ struct RootView: View {
             Group {
                 switch model.page {
                 case .hadiths: HadithListView()
+                case .books: BooksView()
                 case .settings: SettingsView()
                 case .notifications: NotificationsView()
                 case .about: AboutView()

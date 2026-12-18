@@ -36,6 +36,11 @@ enum Snapshot {
         model.authStatus = UNAuthorizationStatusFrom(env["DAILYHADITH_AUTH"])
         if let lang = env["DAILYHADITH_LANG"] { model.languageChoice = lang }
         if let ui = env["DAILYHADITH_UI"].flatMap(UILanguage.init(rawValue:)) { model.uiLanguage = ui }   // bn or en
+        if let c = env["DAILYHADITH_BOOKCAT"].flatMap(Int.init) { model.bookCategory = c }   // Books page subject
+        if let r = env["DAILYHADITH_READ"].flatMap(Int.init) {                               // first r books read
+            for b in model.subjectBooks.prefix(r) { model.markRead(b) }
+        }
+        if env["DAILYHADITH_BOOKS_ON"] == "1" { model.bookReminderOn = true }
         if let n = env["DAILYHADITH_SHARE"].flatMap(Int.init), let h = HadithStore.all[n] {   // share picture of hadith n
             let lang = HadithLanguage(rawValue: model.languageChoice) ?? .ben
             if let img = HadithShareImage.render(h, lang), let tiff = img.tiffRepresentation,

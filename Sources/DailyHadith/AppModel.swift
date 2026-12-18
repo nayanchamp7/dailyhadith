@@ -17,11 +17,12 @@ private struct PlanFile: Codable {
 }
 
 enum Page: String, CaseIterable, Identifiable {
-    case hadiths, settings, notifications, about
+    case hadiths, books, settings, notifications, about
     var id: String { rawValue }
     @MainActor var title: String {
         switch self {
         case .hadiths: return tr("হাদিস", "Hadiths")
+        case .books: return tr("বই", "Books")
         case .settings: return tr("সেটিংস", "Settings")
         case .notifications: return tr("নোটিফিকেশন", "Enable Notifications")   // short enough for the sidebar
         case .about: return tr("পরিচিতি", "About")
@@ -30,18 +31,15 @@ enum Page: String, CaseIterable, Identifiable {
     var icon: String {
         switch self {
         case .hadiths: return "book"
+        case .books: return "books.vertical"
         case .settings: return "gearshape"
         case .notifications: return "bell.badge"
         case .about: return "info.circle"
         }
     }
+    /// ⌘1, ⌘2 … in sidebar order.
     var shortcut: Character {
-        switch self {
-        case .hadiths: return "1"
-        case .settings: return "2"
-        case .notifications: return "3"
-        case .about: return "4"
-        }
+        Character(String((Page.allCases.firstIndex(of: self) ?? 0) + 1))
     }
 }
 
@@ -67,7 +65,8 @@ final class AppModel: ObservableObject {
     }
     /// Language of the app's own words. Bangla by default.
     @Published var uiLanguage: UILanguage {
-        didSet { save() }
+        // The book reminder and its button are worded in the app's language.
+        didSet { save(); registerNotificationActions(); scheduleBookReminder() }
     }
     @Published var launchAtLogin: Bool {
         didSet { save(); applyLaunchAtLogin() }
@@ -88,6 +87,24 @@ final class AppModel: ObservableObject {
     /// Reading size for hadith text: 0.9 small, 1 default, 1.15 large, 1.3 extra large.
     @Published var textScale: Double {
         didSet { save() }
+    }
+
+    // Subject books (hadithbd.com): one daily reminder with the next unread book of a subject.
+    /// The chosen subject (BookCategory id). Default: the first, আকিদা.
+    @Published var bookCategory: Int {
+        didSet { save(); scheduleBookReminder() }
+    }
+    /// The daily book reminder is off until the user turns it on.
+    @Published var bookReminderOn: Bool {
+        didSet { save(); scheduleBookReminder() }
+    }
+    /// Minutes after midnight. Default 9:00 PM.
+    @Published var bookReminderTime: Int {
+        didSet { save(); scheduleBookReminder() }
+    }
+    /// Books marked as read (slug → when).
+    @Published private(set) var readBooks: [String: Date] {
+        didSet { save(); scheduleBookReminder() }
     }
 
     // MARK: State
@@ -120,6 +137,10 @@ final class AppModel: ObservableObject {
         uiLanguage = UILanguage(rawValue: defaults.string(forKey: "uiLanguage") ?? "") ?? .bn   // Bangla by default
         launchAtLogin = defaults.object(forKey: "launchAtLogin") as? Bool ?? true
         textScale = defaults.object(forKey: "textScale") as? Double ?? 1.0
+        bookCategory = defaults.object(forKey: "bookCategory") as? Int ?? 1
+        bookReminderOn = defaults.bool(forKey: "bookReminderOn")
+        bookReminderTime = defaults.object(forKey: "bookReminderTime") as? Int ?? 21 * 60
+        readBooks = (defaults.dictionary(forKey: "readBooks") as? [String: Date]) ?? [:]
         let savedTopics = Set((defaults.stringArray(forKey: "topics") ?? []).compactMap(Topic.init(rawValue:)))
         topics = savedTopics.isEmpty ? Set(Topic.allCases) : savedTopics
         activeTopics = topics
@@ -136,6 +157,10 @@ final class AppModel: ObservableObject {
         defaults.set(launchAtLogin, forKey: "launchAtLogin")
         defaults.set(textScale, forKey: "textScale")
         defaults.set(activeTopics.map(\.rawValue).sorted(), forKey: "topics")
+        defaults.set(bookCategory, forKey: "bookCategory")
+        defaults.set(bookReminderOn, forKey: "bookReminderOn")
+        defaults.set(bookReminderTime, forKey: "bookReminderTime")
+        defaults.set(readBooks, forKey: "readBooks")
     }
 
     func setTimesPerDay(_ count: Int) {
@@ -154,6 +179,7 @@ final class AppModel: ObservableObject {
     /// Moves delivered hadiths into the list, then plans and schedules the next ones.
     func reschedule() {
         guard !loading else { return }
+        scheduleBookReminder()
         let now = Date()
 
         // 1. Everything whose time has passed has been delivered.
@@ -294,6 +320,57 @@ final class AppModel: ObservableObject {
             UNNotificationRequest(identifier: "dh-test-\(UUID().uuidString)", content: content, trigger: trigger)) { error in
             AppModel.log("test notification: \(error?.localizedDescription ?? "queued")")
         }
+    }
+
+    // MARK: Subject books
+
+    /// Books of the chosen subject, in reading order.
+    var subjectBooks: [Book] { BookStore.books(in: bookCategory) }
+    /// The next book to read: the first unread one of the chosen subject.
+    var currentBook: Book? { subjectBooks.first { readBooks[$0.slug] == nil } }
+    func isRead(_ book: Book) -> Bool { readBooks[book.slug] != nil }
+
+    func markRead(_ book: Book) { readBooks[book.slug] = Date() }
+    func markUnread(_ book: Book) { readBooks[book.slug] = nil }
+
+    func openBook(_ book: Book) { NSWorkspace.shared.open(book.url) }
+
+    nonisolated static let bookReminderID = "book-reminder"   // not "dh-": the hadith sync leaves it alone
+    nonisolated static let bookCategoryID = "book"
+    nonisolated static let openBookActionID = "open-book"
+
+    /// One repeating daily notification with the current book. Replaced whenever the book,
+    /// subject or time changes; removed when the reminder is off or every book is read.
+    func scheduleBookReminder() {
+        guard !loading, !previewMode else { return }
+        let center = UNUserNotificationCenter.current()
+        guard bookReminderOn, let book = currentBook else {
+            center.removePendingNotificationRequests(withIdentifiers: [Self.bookReminderID])
+            return
+        }
+        let content = UNMutableNotificationContent()
+        content.title = tr("আজকের বই", "Today's book")
+        content.subtitle = BookStore.category(bookCategory)?.title ?? ""
+        content.body = book.title + "\n" + book.author
+        content.sound = .default
+        content.threadIdentifier = "dailyhadith-books"
+        content.categoryIdentifier = Self.bookCategoryID
+        content.userInfo = ["book": book.slug]
+        var comps = DateComponents()
+        comps.hour = bookReminderTime / 60
+        comps.minute = bookReminderTime % 60
+        let trigger = UNCalendarNotificationTrigger(dateMatching: comps, repeats: true)
+        center.add(UNNotificationRequest(identifier: Self.bookReminderID, content: content, trigger: trigger)) { error in
+            AppModel.log("book reminder \(book.slug) at \(comps.hour ?? 0):\(comps.minute ?? 0): \(error?.localizedDescription ?? "scheduled")")
+        }
+    }
+
+    /// The "বইটি পড়ুন" button on the book reminder.
+    func registerNotificationActions() {
+        guard !previewMode else { return }
+        let open = UNNotificationAction(identifier: Self.openBookActionID, title: tr("বইটি পড়ুন", "Read the book"), options: [])
+        let category = UNNotificationCategory(identifier: Self.bookCategoryID, actions: [open], intentIdentifiers: [])
+        UNUserNotificationCenter.current().setNotificationCategories([category])
     }
 
     // MARK: Permission

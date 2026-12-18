@@ -6,7 +6,8 @@ A Mac app (in the Dock, with a star icon in the menu bar) that sends an authenti
 
 - **Hadiths**: the hadiths sent on one day, newest first, with Arabic, translation, reference, source link and a Copy button. A sticky date filter under the header picks the day (arrows, a large date button that opens a calendar, or Today / ⌘T); it opens on today.
 - **ছবি কপি / Copy image** on every hadith card: copies the hadith as a picture (DailyHadith band, Arabic, translation, reference, sunnah.com link) to paste into any chat. The picture is always light, whatever the Mac's appearance.
-- **About** (পরিচিতি, ⌘4): what the app does, its version and source, and a note from the maker asking for a dua.
+- **Books** (বই, ⌘2): subject books from [hadithbd.com/books](https://www.hadithbd.com/books/) (21 subjects, 194 books, a static list in `Resources/books.json`). Pick a subject; the page shows the book to read now, with "Read the book" (opens it in the default browser) and "Mark as read", and the subject's whole list with a read circle and a link per book. A daily book reminder (off by default, 9:00 PM by default, on/off and time on the same page) names the first unread book of the subject; its "Read the book" button opens the book, a click opens the Books page. Mark the book read and the next reminder brings the next one. To refresh the list, edit `data/hadithbd-books.tsv` and run `python3 scripts/build_books.py`.
+- **About** (পরিচিতি, ⌘5): what the app does, its version and source, and a note from the maker asking for a dua.
 - **Settings**: times per day (1 to 6, default 2), a time picker per slot, **topics** to receive (multi-select, all by default), translation language (default Bangla), text size, **app language** (Bangla by default, or English), open at login.
 
 The app's own words (menus, buttons, labels, dates and numbers) are in **Bangla by default**, since the first users are in Bangladesh. The DailyHadith logo and name stay as they are. Bukhari book names stay in English (the source has no Bangla names), and the time pickers in Settings are drawn by macOS in the Mac's own language.
@@ -43,7 +44,7 @@ Only hadiths from the chosen topics are scheduled. Changing topics re-picks all 
 - Header and sidebar share the same kiswa black with a faint gold eight-pointed-star pattern; emerald and metallic gold accents.
 - Emblem and app icon: an eight-pointed star (Rub el Hizb) in gold.
 - Fonts: Cochin for titles, Damascus for hadith Arabic, Kohinoor Bangla for Bangla, Hoefler Text for Latin scripts. All ship with macOS.
-- Light and dark mode. Every text colour meets WCAG AA contrast (4.5:1 or more). Text size setting, VoiceOver labels, ⌘1 / ⌘2 / ⌘3 to switch pages, and Reduce Motion is respected.
+- Light and dark mode. Every text colour meets WCAG AA contrast (4.5:1 or more). Text size setting, VoiceOver labels, ⌘1 to ⌘5 to switch pages, and Reduce Motion is respected.
 
 ## Hadith data
 

@@ -53,6 +53,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
         }
 
         model.applyLaunchAtLogin()
+        model.registerNotificationActions()
         model.reschedule()
         model.refreshAuthorization()
 
@@ -193,7 +194,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCent
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter,
                                             didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
-        AppModel.log("didReceive \(response.notification.request.identifier)")
+        AppModel.log("didReceive \(response.notification.request.identifier) action=\(response.actionIdentifier)")
+        // Book reminder: "বইটি পড়ুন" opens the book in the browser; a click opens the Books page.
+        if let slug = response.notification.request.content.userInfo["book"] as? String {
+            let openBook = response.actionIdentifier == AppModel.openBookActionID
+            Task { @MainActor in
+                let model = AppModel.shared
+                if openBook, let book = BookStore.book(slug) {
+                    model.openBook(book)
+                } else {
+                    model.page = .books
+                    self.showWindow()
+                }
+                completionHandler()
+            }
+            return
+        }
         let n = response.notification.request.content.userInfo["n"] as? Int
         let isTest = response.notification.request.content.userInfo["test"] as? Bool ?? false
         Task { @MainActor in
