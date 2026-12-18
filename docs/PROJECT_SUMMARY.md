@@ -32,6 +32,8 @@ A macOS app that sends a random authentic hadith as a notification at set times 
 
 15. **Dock badge for unseen hadiths (2026-12-18):** the owner asked for a red count on the Dock icon, like Slack, that shows hadiths that came while they were away and clears once they see them. `AppModel.seenUntil` (UserDefaults `seenUntil`, first launch = now) marks what was seen; `unseenCount` = delivered hadiths after it. Each planned `dh-` request carries `content.badge` = unseen now + its place in the plan, so macOS raises the badge on delivery even when the app is closed (closing quits it); `sameContent` compares the badge, so new numbers replace the pending requests. `updateBadge()` sets `NSApp.dockTile.badgeLabel` and, on macOS 14+, `setBadgeCount`. `markSeenIfVisible()` (app active, window visible, page Hadiths) sets `seenUntil` to now and reschedules; it runs on app activation, on switching to the Hadiths page, half a second after the window opens, and when a hadith arrives while the list is in front. Book reminders and test notifications carry no badge.
 
+16. **Version 1.1.0 (2026-12-18):** default `VERSION` in `scripts/build_app.sh` raised from 1.0.0 to 1.1.0 for the Books page and the Dock badge (shown on the About page).
+
 ## 3. Owner's standing rules (apply in every session)
 
 - **Never add Claude as author or co-author.** No `Co-Authored-By: Claude` line in commits, and no "Generated with Claude Code" line in PRs. The owner's git identity is the only author.
